@@ -2,7 +2,7 @@
 {{if $d.Trash}}
 <div class="cal-head"><h1>{{t "Deleted events"}} {{template "help" "calendar.overview"}}</h1><a class="btn btn-ghost" href="{{$v.URL}}">{{icon "arrow-left"}} {{t "Back to calendar"}}</a></div>
 <ul class="cal-trash">{{range $d.Deleted}}{{$e := .Event}}
-<li class="cal-trash-row"><div class="cal-trash-main"><span class="cal-trash-title">{{or $e.Title (t "Untitled event")}}</span><span class="lib-sub">{{.When}}{{if .Recurring}} · {{t "Recurring event"}}{{end}}{{with $e.Location}} · {{.}}{{end}}</span>
+<li class="cal-trash-row"><div class="cal-trash-main"><span class="cal-trash-title">{{or $e.Title (t "Untitled event")}}</span><span class="lib-sub">{{.When}}{{if .Recurring}} · {{t "Recurring event"}}{{end}}{{with $e.Location}} · {{.}}{{end}}{{with .DeletedBy}} · {{if .Client}}{{t "Deleted by {{.App}}" "App" .Client}}{{else}}{{t "Deleted by an app"}}{{end}}{{end}}</span>
 {{with .Source}}<a class="cal-from" href="{{.URL}}">{{icon "notebook"}} {{t "From note:"}} {{template "note-label" .}}</a>{{end}}</div>
 <div class="cal-trash-actions"><form method="post" action="/calendar/{{$e.ID}}/restore"><button class="btn btn-secondary">{{t "Restore"}}</button></form>
 {{if .Recurring}}<span class="lib-sub">{{t "Edit this series in your CalDAV app."}}</span>{{else}}<details class="inline-action"><summary class="btn btn-ghost danger-text">{{t "Delete permanently…"}}</summary><form method="post" action="/calendar/{{$e.ID}}/purge" class="stack"><label class="check"><input type="checkbox" name="confirm" value="yes" required data-arm> {{t "Delete this event permanently, from every CalDAV app too."}}</label><div><button class="btn btn-danger" data-armed>{{t "Delete permanently"}}</button></div></form></details>{{end}}</div></li>

@@ -207,7 +207,8 @@ func (b *EventBackend) PutCalendarObject(ctx context.Context, urlPath string, ca
 func (b *EventBackend) DeleteCalendarObject(ctx context.Context, urlPath string) error {
 	id := eventIDFromPath(urlPath)
 	if id == "" {
-		return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("invalid path"))
+		// The calendar itself: never deletable.
+		return webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("the calendar can't be deleted"))
 	}
 	return notFound(b.store.Delete(ctx, id))
 }

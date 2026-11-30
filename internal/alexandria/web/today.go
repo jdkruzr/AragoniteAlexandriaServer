@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/caldav"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/events"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/i18n"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/relay"
@@ -115,6 +116,9 @@ type todayTask struct {
 	Source    *pageLink
 	Editing   bool
 	ReturnURL string
+	// DeletedBy is the app that deleted the task over CalDAV; nil when it was
+	// deleted here, by an assistant, or before such deletions were recorded.
+	DeletedBy *caldav.Change
 }
 
 // pageLink is a notebook page a task was made from, in either source.

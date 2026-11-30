@@ -6,6 +6,20 @@ import "github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/i18n"
 // ({{t .State}}, {{t .Label}}, {{t .Kind}}). They are listed here so the
 // catalogs carry them and the catalog test can check every language has them.
 var dynamicMessages = []string{
+	// What a CalDAV app did, in the record of its changes (davAction).
+	"Added a task",
+	"Added an event",
+	"Changed a task",
+	"Changed an event",
+	"Deleted a task",
+	"Deleted an event",
+	"Tried to delete the whole list",
+	"Tried to add a list",
+	"Was stopped from deleting a task",
+	"Was stopped from deleting an event",
+	"Was refused a change",
+	"Made a change",
+
 	// Durable BOOX import errors are translated when read back from the queue.
 	"Book publication needs attention. Check BOOX activity before retrying.",
 	"Choose an available native folder.",

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/caldav"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/settings"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/taskdb"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/taskstore"
@@ -156,10 +157,24 @@ func (d Deps) taskRoutes(mux *http.ServeMux) {
 		sortTasks(done, v)
 		loc, now, l := settings.Zone(ctx, d.DB), time.Now(), d.Localizer(r)
 		sources := d.taskSources(ctx, append(append([]tasksvc.Task{}, open...), done...))
+		deleters := map[string]caldav.Change{}
+		if v.Trash {
+			changed := map[string]time.Time{}
+			for _, t := range append(append([]tasksvc.Task{}, open...), done...) {
+				changed[t.ID] = t.UpdatedAt
+			}
+			if deleters, err = d.deletedBy(ctx, "tasks", changed); err != nil {
+				d.fail(w, err)
+				return
+			}
+		}
 		rows := func(list []tasksvc.Task) []todayTask {
 			out := make([]todayTask, 0, len(list))
 			for _, t := range list {
 				row := todayTask{Task: t, Source: sources[t.ID], Editing: v.Edit == t.ID && !t.Deleted}
+				if c, ok := deleters[t.ID]; ok {
+					row.DeletedBy = &c
+				}
 				if t.DueAt != nil {
 					row.Due, row.Urgent = dueLabel(l, *t.DueAt, now, loc)
 					row.DueInput = t.DueAt.In(loc).Format("2006-01-02")

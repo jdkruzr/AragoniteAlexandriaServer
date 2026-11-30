@@ -90,7 +90,7 @@
 <li class="task deleted" id="task-{{$t.ID}}">
   <input type="checkbox" name="id" value="{{$t.ID}}" form="task-bulk" aria-label="{{t "Select {{.Title}}" "Title" $t.Title}}">
   <div class="task-body"><span class="task-title">{{$t.Title}}</span>
-    <div class="task-meta">{{t "Created {{.Created}} · Updated {{.Updated}}" "Created" ($t.CreatedAt.Local.Format "2006-01-02 15:04") "Updated" ($t.UpdatedAt.Local.Format "2006-01-02 15:04")}}</div></div>
+    <div class="task-meta">{{t "Created {{.Created}} · Updated {{.Updated}}" "Created" ($t.CreatedAt.Local.Format "2006-01-02 15:04") "Updated" ($t.UpdatedAt.Local.Format "2006-01-02 15:04")}}{{with .DeletedBy}} · <span class="deleted-by">{{if .Client}}{{t "Deleted by {{.App}}" "App" .Client}}{{else}}{{t "Deleted by an app"}}{{end}}</span>{{end}}</div></div>
   <form class="deleted-actions" method="post" action="/tasks/bulk"><input type="hidden" name="return" value="{{.View.List}}"><input type="hidden" name="id" value="{{$t.ID}}">
     <button class="btn btn-secondary" name="action" value="restore" formnovalidate>{{t "Restore"}}</button>
     <label class="confirm-inline"><input type="checkbox" name="confirm" value="yes" required data-arm> {{t "Permanently"}}</label><button class="btn btn-danger" name="action" value="purge" data-armed>{{t "Delete"}}</button>

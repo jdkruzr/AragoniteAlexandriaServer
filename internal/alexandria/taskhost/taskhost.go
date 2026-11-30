@@ -65,6 +65,10 @@ func CalDAV(d Deps) http.Handler {
 				d.Logger.Warn("caldav", "detail", strings.TrimSpace(format))
 			}
 		}
+		// Outermost, so what the guard refuses is recorded too.
+		guarded := func(h http.Handler) http.Handler {
+			return caldav.RecordWrites(caldav.CollectionGuard(h), d.DB, Prefix, d.Logger)
+		}
 		store := taskdb.NewStore(d.DB)
 		backend := caldav.NewBackend(store, Prefix, name, mode, nil)
 		if s := d.signer(); s != nil {
@@ -86,7 +90,7 @@ func CalDAV(d Deps) http.Handler {
 				},
 				Logger: logger,
 			})
-			caldav.SyncPropsStub(caldav.SyncCollectionSource(handler, caldav.EventSyncSource(eventStore, eventBackend)), eventStore, nil).ServeHTTP(w, r)
+			guarded(caldav.SyncPropsStub(caldav.SyncCollectionSource(handler, caldav.EventSyncSource(eventStore, eventBackend)), eventStore, nil)).ServeHTTP(w, r)
 			return
 		}
 		handler := caldav.ProppatchStub(caldav.GetOnCollectionStub(&gocaldav.Handler{Backend: backend, Prefix: Prefix}), caldav.ProppatchOptions{
@@ -99,7 +103,7 @@ func CalDAV(d Deps) http.Handler {
 			},
 			Logger: logger,
 		})
-		caldav.SyncPropsStub(caldav.SyncCollectionStub(handler, store, backend), store, backend).ServeHTTP(w, r)
+		guarded(caldav.SyncPropsStub(caldav.SyncCollectionStub(handler, store, backend), store, backend)).ServeHTTP(w, r)
 	})
 }
 

@@ -243,7 +243,8 @@ func (b *Backend) PutCalendarObject(ctx context.Context, urlPath string, cal *ic
 func (b *Backend) DeleteCalendarObject(ctx context.Context, urlPath string) error {
 	taskID := b.taskIDFromPath(urlPath)
 	if taskID == "" {
-		return fmt.Errorf("invalid path")
+		// The list itself, or the calendar home: never deletable.
+		return webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("the task list can't be deleted"))
 	}
 	if err := b.store.Delete(ctx, taskID); err != nil {
 		return err

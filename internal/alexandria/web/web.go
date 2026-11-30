@@ -92,6 +92,7 @@ var funcs = withFormats(template.FuncMap{
 		}{t, v}
 	},
 	"connection": connection,
+	"davAction":  davAction,
 	"deref": func(s *string) string {
 		if s == nil {
 			return ""

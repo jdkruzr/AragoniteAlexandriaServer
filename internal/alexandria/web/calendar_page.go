@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/caldav"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/calendarview"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/events"
 	"github.com/jdkruzr/AragoniteAlexandriaServer/internal/alexandria/settings"
@@ -40,6 +41,7 @@ type deletedEvent struct {
 	When      string
 	Recurring bool
 	Source    *NoteSource
+	DeletedBy *caldav.Change // the app that deleted it over CalDAV, if one did
 }
 
 // showCalendar renders the Calendar for the view in nav's URL (the request
@@ -68,9 +70,22 @@ func (d Deps) showCalendar(w http.ResponseWriter, r *http.Request, nav *http.Req
 			return
 		}
 		sources := d.noteSources(ctx, "event", eventIDs(records))
+		changed := map[string]time.Time{}
+		for _, e := range records {
+			changed[e.ID] = time.UnixMilli(e.UpdatedAt)
+		}
+		deleters, err := d.deletedBy(ctx, "events", changed)
+		if err != nil {
+			d.fail(w, err)
+			return
+		}
 		rows := make([]deletedEvent, 0, len(records))
 		for _, e := range records {
-			rows = append(rows, deletedEvent{e, words.when(e, loc, now), events.Protected(e), sources[e.ID]})
+			row := deletedEvent{Event: e, When: words.when(e, loc, now), Recurring: events.Protected(e), Source: sources[e.ID]}
+			if c, ok := deleters[e.ID]; ok {
+				row.DeletedBy = &c
+			}
+			rows = append(rows, row)
 		}
 		data["Trash"], data["Deleted"] = true, rows
 		d.render(w, r, "calendar", "Deleted Events", "calendar", data)

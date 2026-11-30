@@ -197,6 +197,11 @@ func (d Deps) calendarSettings(ctx context.Context, data map[string]any) error {
 		}
 		data[key] = got
 	}
+	changes, err := d.davChanges(ctx, 50)
+	if err != nil {
+		return err
+	}
+	data["DAVChanges"] = changes
 	zone := data["TimeZone"].(string)
 	data["ServerZone"], data["ZoneGroups"] = settings.ZoneName(time.Local), settings.Zones(time.Now())
 	if zone != "" && !settings.KnownZone(zone) {

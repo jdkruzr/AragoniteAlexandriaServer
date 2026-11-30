@@ -65,6 +65,14 @@
 <div class="set-actions"><button class="btn btn-primary">{{t "Subscribe to calendar"}}</button></div>
 </form></details>
 </section>
+<section class="set-group" id="dav-changes">
+<h2>{{t "Recent Changes by CalDAV Apps"}} {{template "help" "tasks.davchanges"}}</h2>
+<p class="set-desc">{{t "Every task or event an app added, changed or deleted over CalDAV, with the name the app gave for itself. Kept for 90 days."}}</p>
+<ul class="set-rows">{{range $d.DAVChanges}}
+<li class="set-row"><div class="set-row-main"><span class="set-row-title">{{if .Client}}{{.Client}}{{else}}{{t "An app"}}{{end}} · {{t (davAction .)}}</span>
+<span class="set-row-sub"><code>{{.Method}}</code> · {{.Status}} · {{.At.Local.Format "2006-01-02 15:04"}}</span></div></li>
+{{else}}<li class="empty">{{t "No changes yet."}}</li>{{end}}</ul>
+</section>
 <script src="/static/timezone.js?v={{version}}" defer></script>
 </div></div>
 {{end}}
