@@ -1,6 +1,6 @@
 # Alexandria Server — current handoff
 
-Updated 2026-11-25. Work continues on `main`. The Server port resumed on
+Updated 2026-11-30. Work continues on `main`. The Server port resumed on
 2026-10-06 and is deployed; the September pause is historical.
 
 ## Source and publication
@@ -12,7 +12,37 @@ No version tag or GitHub Release was created.
 
 ## Deployed checkpoint
 
-Latest recorded deployment (2026-11-25): **`agentbooks-5b323dafd339`**, app-only on schema **44**,
+Latest recorded deployment (2026-11-30): **`davbrake-32568cac1b4c`**, app-only on schema **45**,
+image `sha256:edddb223c8bb6f7ef44ee757ac4929cf219de8ace95af3a8b71bbbb14871eca0`, on top of
+**`davrecord-b5f30df035a9`** (migration **0045**, image
+`sha256:c4a3d94d30e8ee0cdfaf6cbce0b10acfc33510936d3e44a6895f12572e0f31ef`, database dumped
+first), both the same day, on top of **`agentbooks-5b323dafd339`**. Cause: from 2026-11-24 a
+third-party task app, on every sync, asked to delete the task list (answered 500) and then
+deleted every task one at a time; 38 tasks went to Deleted Tasks over six days, none lost, and
+the app was identified only from the reverse proxy's access log. The owner removed the app;
+28 tasks were restored through the web UI (the rest were duplicates made while the originals
+were missing). Write-up: [CalDAV record and brake](caldav-write-record.md). Now: a list can't be
+deleted or added over CalDAV (403, and `OPTIONS` no longer offers it); every CalDAV write is
+recorded in `alexandria_dav_change` with the app's name from its User-Agent (no titles or
+bodies, 90 days), shown as "Deleted by {app}" in Deleted Tasks and Deleted Events and as a list
+under Settings → Calendar & tasks; and an app that asks to delete a list, or deletes ten items
+in ten minutes and more than is left, has its deletions refused until the owner answers a notice
+on Today (restore what it deleted, keep blocking, or let it delete for one hour; there is no
+standing exemption). Fresh required PostgreSQL/S3 `go test -race -count=1 ./...` (56 packages,
+exit 0, none cached or skipped), `go vet`, `gofmt` and the compose tests passed for both commits.
+Both deployed with no source drift (19 and 14 files); readyz 200, anonymous 401, no restarts, no
+errors logged. Checked live in the owner's browser session: `DELETE` and `MKCOL` on both lists
+403 with `Allow: OPTIONS, PROPFIND, REPORT`; with one throwaway task, a list delete then the
+task's delete was refused and recorded as blocked, Today showed the notice, "let it" allowed the
+delete, Deleted Tasks said "Deleted by Browser", Settings showed the hour and the changes, and
+the rule was ended and the task purged afterwards. The macOS reminders service kept syncing (207s).
+Not checked: the removed app's own reaction to 403s, any other phone app since the deploy, the
+ten-in-ten-minutes rule against the live server (covered by the tests), Spanish rendering, and
+the 390 px layout of the notice. The record holds this session's test rows under "Browser".
+Rollback: image tags `aragonite-alexandria-server:before-davbrake-32568cac1b4c` and
+`:before-davrecord-b5f30df035a9`; the table added by 0045 can stay.
+
+Previous deployment (2026-11-25): **`agentbooks-5b323dafd339`**, app-only on schema **44**,
 image `sha256:72374beb68a2cf95c0dd866ec80d4067e2364c6979fd63f3bca3bc80c4955575`, on top of
 **`libraryview-29c7417441c4`**. Assistants can add books to the BOOX shelves over MCP, three ways
 that all end in `boox.Service.AddBook` (the WebDAV upload's path; nothing is replaced):

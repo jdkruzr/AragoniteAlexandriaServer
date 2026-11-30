@@ -58,6 +58,12 @@ is retained as history; its unchecked boxes are not automatically current defect
   inspection/backup adapter if the shared client runner is to target Server.
   Existing HTTP interop and authoritative restore-sync tests do not close this
   harness gap. [Current interop instructions](development.md#alexandria-client-interop).
+- [ ] **Per-app CalDAV passwords (idea, not scheduled).** Every CalDAV app signs in
+  with the account's one password, so apps are told apart only by the name in
+  their User-Agent and one app can't be cut off without changing the password
+  for all. A labelled password per app, made and revoked under Settings, would
+  make the record of changes and the wipe brake exact rather than advisory.
+  Needs an explicit request. [What exists now](caldav-write-record.md).
 - [ ] **Browser-first initial setup.** The working installer is shell-based;
   browser-first provisioning remains an optional product slice. Define the desired
   flow before implementing it, preserving runtime/management credentials and
