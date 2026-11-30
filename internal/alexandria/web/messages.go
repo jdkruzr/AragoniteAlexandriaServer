@@ -20,6 +20,11 @@ var dynamicMessages = []string{
 	"Was refused a change",
 	"Made a change",
 
+	// The owner's answers about an app the wipe brake stopped (appRoutes).
+	"That app can delete freely for the next hour.",
+	"That app's deletions will be refused until you change this under Settings.",
+	"That app is back to normal.",
+
 	// Durable BOOX import errors are translated when read back from the queue.
 	"Book publication needs attention. Check BOOX activity before retrying.",
 	"Choose an available native folder.",

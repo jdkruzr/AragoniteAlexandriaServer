@@ -1981,5 +1981,23 @@
   "Changes by CalDAV Apps": "Cambios de aplicaciones CalDAV",
   "Recent Changes by CalDAV Apps": "Cambios recientes de aplicaciones CalDAV",
   "Every task or event an app added, changed or deleted over CalDAV, with the name the app gave for itself. Kept for 90 days.": "Cada tarea o evento que una aplicación añadió, cambió o eliminó por CalDAV, con el nombre que la aplicación dio de sí misma. Se conserva durante 90 días.",
-  "Every app signs in with your one account, so Alexandria tells them apart by the name each gives for itself, and keeps a record of what each added, changed or deleted. Deleted Tasks and Deleted Events say which app deleted each one. The name is the app's own word, so treat it as a label, not proof.": "Todas las aplicaciones inician sesión con tu única cuenta, así que Alexandria las distingue por el nombre que cada una da de sí misma y guarda un registro de lo que cada una añadió, cambió o eliminó. Tareas eliminadas y Eventos eliminados indican qué aplicación eliminó cada elemento. El nombre es lo que dice la propia aplicación: tómalo como una etiqueta, no como una prueba."
+  "Every app signs in with your one account, so Alexandria tells them apart by the name each gives for itself, and keeps a record of what each added, changed or deleted. Deleted Tasks and Deleted Events say which app deleted each one. The name is the app's own word, so treat it as a label, not proof.": "Todas las aplicaciones inician sesión con tu única cuenta, así que Alexandria las distingue por el nombre que cada una da de sí misma y guarda un registro de lo que cada una añadió, cambió o eliminó. Tareas eliminadas y Eventos eliminados indican qué aplicación eliminó cada elemento. El nombre es lo que dice la propia aplicación: tómalo como una etiqueta, no como una prueba.",
+  "{{.App}} was stopped from deleting.": "Se impidió que {{.App}} siguiera eliminando.",
+  "It had deleted {{.Count}} tasks before that; they are in Deleted Tasks.": {
+    "one": "Antes había eliminado {{.Count}} tarea; está en Tareas eliminadas.",
+    "other": "Antes había eliminado {{.Count}} tareas; están en Tareas eliminadas."
+  },
+  "It tried to delete the whole list, or most of it at once.": "Intentó eliminar la lista entera, o la mayor parte de una vez.",
+  "Restore them": "Restaurarlas",
+  "Keep blocking": "Seguir bloqueando",
+  "Let it delete for an hour": "Dejar que elimine durante una hora",
+  "That app can delete freely for the next hour.": "Esa aplicación puede eliminar libremente durante la próxima hora.",
+  "That app's deletions will be refused until you change this under Settings.": "Se rechazarán las eliminaciones de esa aplicación hasta que lo cambies en Ajustes.",
+  "That app is back to normal.": "Esa aplicación vuelve a la normalidad.",
+  "Blocked from deleting until you change this.": "No puede eliminar hasta que lo cambies.",
+  "Can delete freely until {{.When}}.": "Puede eliminar libremente hasta las {{.When}}.",
+  "Stop blocking": "Dejar de bloquear",
+  "End now": "Terminar ahora",
+  "When an App Is Stopped": "Cuando se detiene una aplicación",
+  "An app that asks to delete a whole list, or deletes more than ten tasks in ten minutes and more than half the list with them, has its deletions refused. What it already deleted is in Deleted Tasks. <strong>Restore them</strong> brings those back. <strong>Keep blocking</strong> refuses its deletions until you change that under Settings → Calendar &amp; tasks. <strong>Let it delete for an hour</strong> is for a clean-up you meant; afterwards the app is watched again. Apps are told apart by the name each gives for itself.": "Si una aplicación pide eliminar una lista entera, o elimina más de diez tareas en diez minutos y con ellas más de la mitad de la lista, sus eliminaciones se rechazan. Lo que ya eliminó está en Tareas eliminadas. <strong>Restaurarlas</strong> las recupera. <strong>Seguir bloqueando</strong> rechaza sus eliminaciones hasta que lo cambies en Ajustes → Calendario y tareas. <strong>Dejar que elimine durante una hora</strong> sirve para una limpieza que sí querías; después la aplicación vuelve a estar vigilada. Las aplicaciones se distinguen por el nombre que cada una da de sí misma."
 }

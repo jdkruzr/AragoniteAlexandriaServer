@@ -372,7 +372,7 @@ func (r *Runtime) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		r.sync.Serve(host.Library{DB: conn, Objects: r.objects, Account: r.account(conn)}, w, req)
 		return
 	}
-	taskDeps := taskhost.Deps{DB: conn, Objects: r.objects, Secret: r.attachSecret, PublicURL: r.cfg.PublicURL}
+	taskDeps := taskhost.Deps{DB: conn, Objects: r.objects, Secret: r.attachSecret, PublicURL: r.cfg.PublicURL, Logger: r.cfg.Logger}
 	if oauth.Public(req.URL.Path) {
 		oauth.PublicHandler(conn, r.cfg.PublicURL).ServeHTTP(w, req)
 		return

@@ -1899,5 +1899,23 @@
   "Changes by CalDAV Apps": "Changes by CalDAV Apps",
   "Recent Changes by CalDAV Apps": "Recent Changes by CalDAV Apps",
   "Every task or event an app added, changed or deleted over CalDAV, with the name the app gave for itself. Kept for 90 days.": "Every task or event an app added, changed or deleted over CalDAV, with the name the app gave for itself. Kept for 90 days.",
-  "Every app signs in with your one account, so Alexandria tells them apart by the name each gives for itself, and keeps a record of what each added, changed or deleted. Deleted Tasks and Deleted Events say which app deleted each one. The name is the app's own word, so treat it as a label, not proof.": "Every app signs in with your one account, so Alexandria tells them apart by the name each gives for itself, and keeps a record of what each added, changed or deleted. Deleted Tasks and Deleted Events say which app deleted each one. The name is the app's own word, so treat it as a label, not proof."
+  "Every app signs in with your one account, so Alexandria tells them apart by the name each gives for itself, and keeps a record of what each added, changed or deleted. Deleted Tasks and Deleted Events say which app deleted each one. The name is the app's own word, so treat it as a label, not proof.": "Every app signs in with your one account, so Alexandria tells them apart by the name each gives for itself, and keeps a record of what each added, changed or deleted. Deleted Tasks and Deleted Events say which app deleted each one. The name is the app's own word, so treat it as a label, not proof.",
+  "{{.App}} was stopped from deleting.": "{{.App}} was stopped from deleting.",
+  "It had deleted {{.Count}} tasks before that; they are in Deleted Tasks.": {
+    "one": "It had deleted {{.Count}} task before that; it is in Deleted Tasks.",
+    "other": "It had deleted {{.Count}} tasks before that; they are in Deleted Tasks."
+  },
+  "It tried to delete the whole list, or most of it at once.": "It tried to delete the whole list, or most of it at once.",
+  "Restore them": "Restore them",
+  "Keep blocking": "Keep blocking",
+  "Let it delete for an hour": "Let it delete for an hour",
+  "That app can delete freely for the next hour.": "That app can delete freely for the next hour.",
+  "That app's deletions will be refused until you change this under Settings.": "That app's deletions will be refused until you change this under Settings.",
+  "That app is back to normal.": "That app is back to normal.",
+  "Blocked from deleting until you change this.": "Blocked from deleting until you change this.",
+  "Can delete freely until {{.When}}.": "Can delete freely until {{.When}}.",
+  "Stop blocking": "Stop blocking",
+  "End now": "End now",
+  "When an App Is Stopped": "When an App Is Stopped",
+  "An app that asks to delete a whole list, or deletes more than ten tasks in ten minutes and more than half the list with them, has its deletions refused. What it already deleted is in Deleted Tasks. <strong>Restore them</strong> brings those back. <strong>Keep blocking</strong> refuses its deletions until you change that under Settings → Calendar &amp; tasks. <strong>Let it delete for an hour</strong> is for a clean-up you meant; afterwards the app is watched again. Apps are told apart by the name each gives for itself.": "An app that asks to delete a whole list, or deletes more than ten tasks in ten minutes and more than half the list with them, has its deletions refused. What it already deleted is in Deleted Tasks. <strong>Restore them</strong> brings those back. <strong>Keep blocking</strong> refuses its deletions until you change that under Settings → Calendar &amp; tasks. <strong>Let it delete for an hour</strong> is for a clean-up you meant; afterwards the app is watched again. Apps are told apart by the name each gives for itself."
 }

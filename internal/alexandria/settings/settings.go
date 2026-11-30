@@ -23,6 +23,9 @@ const (
 	BookUploadSecret = "book_upload_secret"
 	// CalDAVEventsName is the events calendar's display name.
 	CalDAVEventsName = "caldav_events_collection_name"
+	// CalDAVAppRules holds the owner's decisions about CalDAV apps the wipe
+	// brake stopped (caldav.AppRules, as JSON).
+	CalDAVAppRules = "caldav_app_rules"
 	// TimeZone is the owner's IANA time zone, for dates typed or written
 	// without one ("" = the server's zone).
 	TimeZone = "time_zone"

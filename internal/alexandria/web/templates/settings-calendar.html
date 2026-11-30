@@ -68,6 +68,12 @@
 <section class="set-group" id="dav-changes">
 <h2>{{t "Recent Changes by CalDAV Apps"}} {{template "help" "tasks.davchanges"}}</h2>
 <p class="set-desc">{{t "Every task or event an app added, changed or deleted over CalDAV, with the name the app gave for itself. Kept for 90 days."}}</p>
+{{template "group-notice" ($.Group "dav-changes")}}
+{{with $d.AppRules}}<ul class="set-rows">{{range .}}
+<li class="set-row"><div class="set-row-main"><span class="set-row-title">{{.Name}}</span>
+<span class="set-row-sub">{{if .Blocked}}{{t "Blocked from deleting until you change this."}}{{else}}{{t "Can delete freely until {{.When}}." "When" (.Until.Local.Format "15:04")}}{{end}}</span></div>
+<form method="post" action="/tasks/apps"><input type="hidden" name="return" value="/settings/calendar?section=dav-changes#dav-changes"><input type="hidden" name="app" value="{{.Client}}"><button class="btn btn-ghost btn-sm" name="action" value="forget">{{if .Blocked}}{{t "Stop blocking"}}{{else}}{{t "End now"}}{{end}}</button></form></li>
+{{end}}</ul>{{end}}
 <ul class="set-rows">{{range $d.DAVChanges}}
 <li class="set-row"><div class="set-row-main"><span class="set-row-title">{{if .Client}}{{.Client}}{{else}}{{t "An app"}}{{end}} · {{t (davAction .)}}</span>
 <span class="set-row-sub"><code>{{.Method}}</code> · {{.Status}} · {{.At.Local.Format "2006-01-02 15:04"}}</span></div></li>

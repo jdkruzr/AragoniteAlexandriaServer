@@ -292,6 +292,8 @@ figcaption { font-size:.85rem; color:var(--muted); margin-top:.35rem; }
 .today .btn .icon { width:16px; height:16px; }
 .notice-attention { background:var(--color-accent-2-100); color:var(--color-accent-2-800); margin:0 0 var(--space-4); }
 .notice-attention a { color:inherit; }
+.app-stopped p { margin:0 0 var(--space-2); }
+.app-stopped form { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 .task-add { display:flex; gap:var(--space-2); margin:0 0 var(--space-4); }
 .task-add input[name=title] { flex:1; min-width:0; }
 .task-add input[type=date] { width:170px; }

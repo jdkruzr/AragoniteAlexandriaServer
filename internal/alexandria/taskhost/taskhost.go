@@ -7,6 +7,7 @@ package taskhost
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -42,6 +43,22 @@ func (d Deps) signer() *taskattach.Signer {
 	return &taskattach.Signer{Secret: d.Secret}
 }
 
+// appRules reads the owner's decisions about apps the brake stopped.
+func (d Deps) appRules(ctx context.Context) (caldav.AppRules, error) {
+	stored, err := settings.Get(ctx, d.DB, settings.CalDAVAppRules, "")
+	return caldav.ParseAppRules(stored), err
+}
+
+// live counts the tasks or events a list still holds.
+func (d Deps) live(ctx context.Context, list string) (n int, err error) {
+	table := "alexandria_tasks"
+	if list == "events" {
+		table = "alexandria_events"
+	}
+	err = d.DB.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE NOT deleted`).Scan(&n)
+	return n, err
+}
+
 // CalDAV serves {Prefix}/... for one admitted request; the caller authenticates.
 // Two collections: Tasks (VTODO) and the events calendar (VEVENT). Discovery
 // lists both; requests below the events collection go to its own backend.
@@ -66,8 +83,10 @@ func CalDAV(d Deps) http.Handler {
 			}
 		}
 		// Outermost, so what the guard refuses is recorded too.
+		// Inside it, the brake refuses deletions from an app that has set
+		// about emptying a list.
 		guarded := func(h http.Handler) http.Handler {
-			return caldav.RecordWrites(caldav.CollectionGuard(h), d.DB, Prefix, d.Logger)
+			return caldav.RecordWrites(caldav.Brake(caldav.CollectionGuard(h), d.DB, Prefix, d.appRules, d.live, d.Logger), d.DB, Prefix, d.Logger)
 		}
 		store := taskdb.NewStore(d.DB)
 		backend := caldav.NewBackend(store, Prefix, name, mode, nil)

@@ -151,7 +151,7 @@ func (d Deps) settingsPage(w http.ResponseWriter, r *http.Request, tab string, o
 			}
 		}
 	case "calendar":
-		err = d.calendarSettings(ctx, data)
+		err = d.calendarSettings(ctx, d.Localizer(r), data)
 	case "api":
 		err = d.tokens(ctx, data)
 	case "models", "automatic", "actions", "search", "operator":
@@ -183,7 +183,7 @@ func (d Deps) settingsPage(w http.ResponseWriter, r *http.Request, tab string, o
 	d.render(w, r, name, title, "settings", data)
 }
 
-func (d Deps) calendarSettings(ctx context.Context, data map[string]any) error {
+func (d Deps) calendarSettings(ctx context.Context, l i18n.Localizer, data map[string]any) error {
 	values := map[string][2]string{
 		"Collection":       {settings.CalDAVCollectionName, "Tasks"},
 		"EventsCollection": {settings.CalDAVEventsName, "Calendar"},
@@ -202,6 +202,9 @@ func (d Deps) calendarSettings(ctx context.Context, data map[string]any) error {
 		return err
 	}
 	data["DAVChanges"] = changes
+	if data["AppRules"], err = d.standingRules(ctx, l, time.Now()); err != nil {
+		return err
+	}
 	zone := data["TimeZone"].(string)
 	data["ServerZone"], data["ZoneGroups"] = settings.ZoneName(time.Local), settings.Zones(time.Now())
 	if zone != "" && !settings.KnownZone(zone) {

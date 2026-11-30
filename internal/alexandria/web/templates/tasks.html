@@ -18,6 +18,16 @@
   </div>
 </div>
 {{if and (not $d.Trash) (or .Attention $d.NeedsRestore)}}<p class="notice notice-attention"><strong>{{t "Needs attention:"}}</strong> {{if .Attention}}<a href="{{.AttentionURL}}">{{t "{{.Count}} pages need attention in Recognition" .Attention}}</a>{{end}}{{if and .Attention $d.NeedsRestore}} <span aria-hidden="true">·</span> {{end}}{{if $d.NeedsRestore}}<a href="/settings/devices#client">{{t "{{.Count}} Client devices need a restore" $d.NeedsRestore}}</a>{{end}}</p>{{end}}
+{{if not $d.Trash}}{{range $d.StoppedApps}}
+<div class="notice notice-attention app-stopped" role="alert">
+  <p><strong>{{t "{{.App}} was stopped from deleting." "App" .Name}}</strong> {{if .Deleted}}{{t "It had deleted {{.Count}} tasks before that; they are in Deleted Tasks." .Deleted}} {{end}}{{t "It tried to delete the whole list, or most of it at once."}} {{template "help" "tasks.brake"}}</p>
+  <form method="post" action="/tasks/apps"><input type="hidden" name="return" value="{{$v.List}}"><input type="hidden" name="app" value="{{.Client}}">
+    {{if .Deleted}}<button class="btn btn-primary" name="action" value="restore">{{t "Restore them"}}</button>{{end}}
+    <button class="btn btn-secondary" name="action" value="block">{{t "Keep blocking"}}</button>
+    <button class="btn btn-ghost" name="action" value="allow">{{t "Let it delete for an hour"}}</button>
+  </form>
+</div>
+{{end}}{{end}}
 {{if not $d.Trash}}
 <form class="task-add" method="post" action="/tasks">
   <input type="hidden" name="return" value="{{$v.List}}">

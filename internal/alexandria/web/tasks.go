@@ -189,6 +189,12 @@ func (d Deps) taskRoutes(mux *http.ServeMux) {
 		data := map[string]any{"Open": rows(open), "Done": rows(done), "DoneCount": len(done), "Deleted": deleted, "Trash": v.Trash, "View": v, "Sorts": taskSorts,
 			"Date": dateWords{l}.long(now.In(loc)), "NeedsRestore": d.needsRestore(ctx)}
 		if !v.Trash {
+			stopped, err := d.stoppedApps(ctx, l, all, now)
+			if err != nil {
+				d.fail(w, err)
+				return
+			}
+			data["StoppedApps"] = stopped
 			events, incomplete, hidden, err := d.nextEvents(ctx, r, loc, now)
 			if err != nil {
 				d.fail(w, err)
@@ -198,6 +204,7 @@ func (d Deps) taskRoutes(mux *http.ServeMux) {
 		}
 		d.render(w, r, "tasks", "Today", "tasks", data)
 	}
+	d.appRoutes(mux)
 	mux.HandleFunc("GET /{$}", list)
 	mux.HandleFunc("GET /tasks", list)
 	mux.HandleFunc("POST /tasks", func(w http.ResponseWriter, r *http.Request) {
