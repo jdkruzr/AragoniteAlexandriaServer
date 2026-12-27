@@ -12,6 +12,15 @@ No version tag or GitHub Release was created.
 
 ## Deployed checkpoint
 
+2026-12-27 — **`radios-75c328bf7585`**, app only on schema 46. The
+[folder picker](automatic-folders.md) aligns each radio with the first line
+of its label. The browser regression failed on all three options before the
+fix and passed at 390, 412 and 1440 px afterward. Required web and testenv
+race tests passed. Live Settings served the new version, its CSS matched the
+tested file and readiness passed. Prior image tagged `before-radios-75c328bf7585`,
+rollback prepared under `deploy/compose/private/radios-75c328bf7585/` and
+not exercised.
+
 2026-12-27 — **`folders-68defc026c81`**, migration **0046**,
 image `sha256:45a37775b557f35ac2596437c3ea70d23f1c4430da3bf7e37936d289c3f95145`.
 [Automatic folder settings and qualification](automatic-folders.md).
