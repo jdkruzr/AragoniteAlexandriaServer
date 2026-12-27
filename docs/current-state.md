@@ -5,10 +5,8 @@ Updated 2026-12-27. Work continues on `main`. The Server port resumed on
 
 ## Source and publication
 
-BOOX bookshelves, directory imports, and the earlier collapsible Calendar/Upcoming
-are deployed. Feature commit `5b1d856` and responsive fixes `d2c204d` / `d8ff5ca`
-are published on `origin/main`, along with their deployment and device evidence.
-No version tag or GitHub Release was created.
+[v2026.12.27](../CHANGELOG.md) covers automatic processing by BOOX notebook
+folder, the folder picker layout and BOOX preview fixes since v2026.11.30.
 
 ## Deployed checkpoint
 
