@@ -16,6 +16,16 @@ const base = require('node:fs').readFileSync(process.env.ALEXANDRIA_SIZE_BROWSER
         await Promise.all([page.waitForNavigation(), form.locator('button').click()]);
       };
       assert(await mode('all').isChecked());
+      const aligned = await form.locator('input[type=radio]').evaluateAll(radios =>
+        radios.map(radio => {
+          const range = document.createRange();
+          range.selectNodeContents(radio.nextSibling);
+          const line = range.getClientRects()[0];
+          const button = radio.getBoundingClientRect();
+          const center = button.top + button.height / 2;
+          return line.left >= button.right && line.top <= center && center <= line.bottom;
+        }));
+      assert.deepEqual(aligned, [true, true, true], 'Radio labels must start beside their controls');
       await mode('include').check();
       await mode('Work').check();
       assert(await mode('Child').isChecked() && await mode('Child').isDisabled());
