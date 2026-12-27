@@ -12,6 +12,23 @@ No version tag or GitHub Release was created.
 
 ## Deployed checkpoint
 
+2026-12-27 — **`folders-68defc026c81`**, migration **0046**,
+image `sha256:45a37775b557f35ac2596437c3ea70d23f1c4430da3bf7e37936d289c3f95145`.
+[Automatic folder settings and qualification](automatic-folders.md).
+All 46 migration checksums matched. All folders remains selected with
+1,235 notebooks, no backfill and no pending page jobs. Authenticated
+Settings, Jobs, the folder script, notebook viewer and readiness returned
+200. Only the app container changed. The migration consumed the remaining
+shell input, so after confirming version 46 the grant and restart ran
+separately. Redirect Compose one-shots from /dev/null in streamed scripts.
+
+The verified pre-migration dump, source/config archive and rollback script
+are in `deploy/compose/private/folders-68defc026c81/` on the VM. Original
+image tagged `before-folders-68defc026c81` requires schema 45. The app
+rollback tag `rollback-folders-68defc026c81` contains the prior source with
+0046 embedded. Disposable PostgreSQL rehearsal passed 45 → 46 and the
+rollback image's migration check. Production rollback was not exercised.
+
 2026-12-27 — **`circle-1a50dce7d577`**, app-only on schema **45**,
 image `sha256:47e61102d63d922bb17d7b0cca50ff9b1226316bd3f8ce6208d12780c55e1e7f`.
 [BOOX preview fixes and verification](boox-decoding-and-recognition.md#2026-12-27--circle-and-duplicate-line-previews).
