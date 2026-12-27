@@ -32,8 +32,8 @@ func TestUniversalGeometryAndUnknownRefusal(t *testing.T) {
 }
 func TestOvalRadiusDrawsAsAPlainOval(t *testing.T) {
 	// Seen on device: a filled oval with radius 1, which the firmware ignores.
-	oval := func(radius float64) []featurePath {
-		f := map[string]any{"geometry": map[string]any{"type": "MultiPoint", "coordinates": [][]float64{{0, 0}, {200, 200}}}, "properties": map[string]any{"subType": "Oval", "radius": radius, "strokeAttr": map[string]any{"enableColor": true, "color": -40605, "width": 4, "roundCorner": true}, "fillAttr": map[string]any{"enableColor": true, "color": -65536}}}
+	oval := func(kind string, radius float64) []featurePath {
+		f := map[string]any{"geometry": map[string]any{"type": "MultiPoint", "coordinates": [][]float64{{0, 0}, {200, 200}}}, "properties": map[string]any{"subType": kind, "radius": radius, "strokeAttr": map[string]any{"enableColor": true, "color": -40605, "width": 4, "roundCorner": true}, "fillAttr": map[string]any{"enableColor": true, "color": -65536}}}
 		b, _ := json.Marshal(map[string]any{"features": []any{f}})
 		extra, _ := json.Marshal(map[string]string{"featureCollection": string(b)})
 		paths, e := parseUniversal(string(extra))
@@ -47,8 +47,11 @@ func TestOvalRadiusDrawsAsAPlainOval(t *testing.T) {
 		renderUniversal(dc, &Shape{Features: paths, MatrixValues: []float64{0.4, 0, 10, 0, 0.4, 10, 0, 0, 1}})
 		return dc.Image().(*image.RGBA).Pix
 	}
-	if !bytes.Equal(draw(oval(1)), draw(oval(0))) {
+	if !bytes.Equal(draw(oval("Oval", 1)), draw(oval("Oval", 0))) {
 		t.Fatal("radius changed the oval")
+	}
+	if !bytes.Equal(draw(oval("Circle", 1)), draw(oval("Oval", 0))) {
+		t.Fatal("circle did not follow transformed oval bounds")
 	}
 }
 func TestWaveFollowsFirmwareConstruction(t *testing.T) {

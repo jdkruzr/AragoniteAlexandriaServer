@@ -2,6 +2,7 @@
 package booxpage
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -30,6 +31,9 @@ func parsePointFile(data []byte) (map[string][]TinyPoint, error) {
 	// Validate this looks like V1 format by checking header contains
 	// a reasonable xref offset and the file is large enough.
 	xrefData := data[xrefOff : len(data)-4]
+	if len(xrefData)%xrefEntrySize == 8 {
+		xrefData = withoutDuplicateLineIndex(data[:xrefOff], xrefData)
+	}
 	if len(xrefData)%xrefEntrySize != 0 {
 		return nil, fmt.Errorf("booxnote: unsupported point file format version")
 	}
@@ -87,4 +91,39 @@ func decodeTinyPoints(block []byte) []TinyPoint {
 		}
 	}
 	return points
+}
+
+// An anonymous line draft has no ID bytes in the index, only offset
+// and length. Accept one such entry only if it repeats the preceding
+// two-point block verbatim and the entire file accounts for itself.
+func withoutDuplicateLineIndex(data, index []byte) []byte {
+	const lineSize = pointAttrSize + 2*tinyPointSize
+	next, skip := pointHeaderSize, -1
+	for pos := 0; pos < len(index); {
+		tail := index[pos:]
+		if len(tail) < 8 {
+			return index
+		}
+		if skip < 0 && pos >= xrefEntrySize && int(binary.BigEndian.Uint32(tail)) == next &&
+			binary.BigEndian.Uint32(tail[4:]) == lineSize && binary.BigEndian.Uint32(index[pos-4:]) == lineSize &&
+			next+lineSize <= len(data) && bytes.Equal(data[next-lineSize:next], data[next:next+lineSize]) {
+			skip = pos
+			pos += 8
+			next += lineSize
+			continue
+		}
+		if len(tail) < xrefEntrySize || int(binary.BigEndian.Uint32(tail[36:])) != next {
+			return index
+		}
+		size := int(binary.BigEndian.Uint32(tail[40:]))
+		if size < pointAttrSize || size > len(data)-next {
+			return index
+		}
+		next += size
+		pos += xrefEntrySize
+	}
+	if skip < 0 || next != len(data) {
+		return index
+	}
+	return append(index[:skip:skip], index[skip+8:]...)
 }

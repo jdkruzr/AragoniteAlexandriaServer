@@ -421,3 +421,65 @@ func TestMarkerUnderWritingDarkens(t *testing.T) {
 		t.Fatal("over-content marker didn't cover", r>>8)
 	}
 }
+
+func TestAnonymousLineRequiresNamedSuccessor(t *testing.T) {
+	line := func(id string, updated int64, cache int, end int) *pb.ShapeInfoProto {
+		fc := fmt.Sprintf(`{"features":[{"geometry":{"type":"LineString","coordinates":[[0,0],[10,%d]],"fillPath":{"generationId":%d},"fromShapeType":%d}}]}`, end, cache, cache)
+		extra, _ := json.Marshal(map[string]string{"featureCollection": fc})
+		return &pb.ShapeInfoProto{UniqueId: id, CreatedAt: 1, UpdatedAt: updated, ShapeType: 40, RevisionId: "r", InfoRevisionId: "i", Extra: string(extra)}
+	}
+	draft := line("", 2, 1, 10)
+	named := line("line", 3, 2, 10)
+	other := line("line", 3, 2, 10)
+	other.RevisionId = "elsewhere"
+	for _, tc := range []struct {
+		name    string
+		records []*pb.ShapeInfoProto
+		valid   bool
+	}{
+		{"duplicate", []*pb.ShapeInfoProto{named, draft}, true},
+		{"alone", []*pb.ShapeInfoProto{draft}, false},
+		{"changed line", []*pb.ShapeInfoProto{line("line", 3, 2, 11), draft}, false},
+		{"wrong revision", []*pb.ShapeInfoProto{other, draft}, false},
+		{"older named", []*pb.ShapeInfoProto{line("line", 1, 2, 10), draft}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := shapeZip(t, tc.records...)
+			got, err := PageShapes("p", []string{"shape/p#r.zip"}, func(string) ([]byte, error) { return data, nil })
+			if tc.valid {
+				if err != nil || len(got) != 1 || !proto.Equal(got["line"], named) {
+					t.Fatal("named winner", err)
+				}
+			} else if err == nil || err.Error() != "shape identity missing" {
+				t.Fatal("expected missing identity", err)
+			}
+		})
+	}
+}
+
+func TestAnonymousPointIndexRequiresExactDuplicate(t *testing.T) {
+	src := pointFixture("line")
+	start := pointHeaderSize
+	end := len(src) - 4 - xrefEntrySize
+	data := append([]byte(nil), src[:end]...)
+	data = append(data, src[start:end]...)
+	nextOffset := len(data)
+	data = append(data, src[start:end]...)
+	xref := len(data)
+	data = append(data, src[end:len(src)-4]...)
+	data = binary.BigEndian.AppendUint32(data, uint32(end))
+	data = binary.BigEndian.AppendUint32(data, uint32(end-start))
+	copied := append([]byte(nil), src[end:len(src)-4]...)
+	copy(copied, "next")
+	binary.BigEndian.PutUint32(copied[36:], uint32(nextOffset))
+	data = append(data, copied...)
+	data = binary.BigEndian.AppendUint32(data, uint32(xref))
+	got, err := parsePointFile(data)
+	if err != nil || len(got) != 2 || len(got["next"]) != 2 || len(got["line"]) != 2 {
+		t.Fatal("duplicate line", err)
+	}
+	data[end+1] ^= 1
+	if _, err := parsePointFile(data); err == nil {
+		t.Fatal("different anonymous points accepted")
+	}
+}

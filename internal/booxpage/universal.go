@@ -165,7 +165,7 @@ func parseFeatures(features []feature, depth int, budget *int) ([]featurePath, e
 				}
 			}
 
-		case "Rectangle", "Oval", "Arc":
+		case "Rectangle", "Oval", "Circle", "Arc":
 			need := 2
 			if p.SubType == "Arc" {
 				need = 3
@@ -193,7 +193,7 @@ func parseFeatures(features []feature, depth int, budget *int) ([]featurePath, e
 					a := (start + sweep*float64(i)/float64(n)) * math.Pi / 180
 					path.Points = append(path.Points, []float64{(x+x2)/2 + (x2-x)/2*math.Cos(a), (y+y2)/2 + (y2-y)/2*math.Sin(a)})
 				}
-				path.Closed = p.SubType == "Oval"
+				path.Closed = p.SubType != "Arc"
 			}
 		case "WaveLine":
 			wave := p.WaveAttr

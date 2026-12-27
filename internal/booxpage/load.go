@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -107,7 +108,7 @@ func pageShapes(id string, keys []string, load Load) (winners map[string]*pb.Sha
 			if proto.Unmarshal(b, &list) != nil {
 				return nil, 0, 0, fmt.Errorf("invalid shape metadata")
 			}
-			for _, s := range list.Proto {
+			for i, s := range list.Proto {
 				// Whole-page rewrites repeat every shape, so the record
 				// ceiling is generous; the shape limit counts distinct shapes.
 				count++
@@ -115,6 +116,9 @@ func pageShapes(id string, keys []string, load Load) (winners map[string]*pb.Sha
 					return nil, 0, 0, fmt.Errorf("page exceeds preview record limit")
 				}
 				if s.UniqueId == "" {
+					if i > 0 && supersededLine(s, list.Proto[i-1]) {
+						continue
+					}
 					return nil, 0, 0, fmt.Errorf("shape identity missing")
 				}
 				old := winners[s.UniqueId]
@@ -533,4 +537,50 @@ func compact(s []string) []string {
 		}
 	}
 	return out
+}
+
+// Some pen sessions contain a named line immediately followed by its
+// older, anonymous draft. Never invent an ID or merge across sessions.
+func supersededLine(draft, named *pb.ShapeInfoProto) bool {
+	if draft.ShapeType != 40 || draft.ShapeStatus != 0 || draft.CreatedAt <= 0 ||
+		draft.UpdatedAt < draft.CreatedAt || draft.RevisionId == "" || draft.InfoRevisionId == "" ||
+		named.UniqueId == "" || named.UpdatedAt <= draft.UpdatedAt {
+		return false
+	}
+	a := proto.Clone(draft).(*pb.ShapeInfoProto)
+	a.UniqueId, a.UpdatedAt, a.Extra = named.UniqueId, named.UpdatedAt, named.Extra
+	if !proto.Equal(a, named) {
+		return false
+	}
+	x, y := lineData(draft.Extra), lineData(named.Extra)
+	return x != nil && reflect.DeepEqual(x, y)
+}
+
+// Compare the entire line except Android path caches and the source tool
+// tag. Keep coordinates, styling, text and unknown fields in the comparison.
+func lineData(raw string) map[string]any {
+	var extra, fc map[string]any
+	if len(raw) > 2<<20 || json.Unmarshal([]byte(raw), &extra) != nil {
+		return nil
+	}
+	encoded, _ := extra["featureCollection"].(string)
+	if json.Unmarshal([]byte(encoded), &fc) != nil {
+		return nil
+	}
+	features, _ := fc["features"].([]any)
+	if len(features) != 1 {
+		return nil
+	}
+	feature, _ := features[0].(map[string]any)
+	geometry, _ := feature["geometry"].(map[string]any)
+	coords, _ := geometry["coordinates"].([]any)
+	if geometry["type"] != "LineString" || len(coords) != 2 {
+		return nil
+	}
+	for _, part := range []map[string]any{fc, feature, geometry} {
+		delete(part, "fillPath")
+	}
+	delete(geometry, "fromShapeType")
+	extra["featureCollection"] = fc
+	return extra
 }

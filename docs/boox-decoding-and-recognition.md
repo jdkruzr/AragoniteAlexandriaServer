@@ -161,3 +161,22 @@ Private aggregate reports, test/deployment logs, screenshots and checksums are i
 `AragonitePowerSync/artifacts/boox-decoding-20261009/` (ignored). The backup's four
 undecodable pages and the remaining explicitly reported native variants are
 retained as coverage limits; no native records were rewritten to hide them.
+
+## 2026-12-27 — Circle and duplicate line previews
+
+Two blocked pages rendered locally from verified live objects with no warnings
+(652 and 281 shapes). This check covered page resolution, shape decoding and
+rasterization. It did not exercise OCR or change any native data.
+
+- Universal `Circle` uses two opposite corners like `Oval`. Both use the
+  transformed closed path. See `TestOvalRadiusDrawsAsAPlainOval`.
+- A pen session contained a named line immediately followed by an older copy
+  without an ID. The decoder compares the records in that order within one
+  protobuf list, allowing differences in ID, update time, Android path caches
+  and the geometry's source tool tag. Unmatched records still block preview.
+  See `TestAnonymousLineRequiresNamedSuccessor`.
+- The same session's point index had an eight-byte offset/length pair without
+  the usual 36 ID bytes. The decoder accepts one such entry only when it
+  repeats the preceding two-point block byte for byte and all blocks are
+  contiguous from the header to the index. See
+  `TestAnonymousPointIndexRequiresExactDuplicate`.
