@@ -43,7 +43,7 @@ const quietNotebookChanges = `WITH changed AS (
  greatest(n.updated_at, coalesce((SELECT max(v.created_at) FROM boox_blob_live l JOIN boox_blob_version v ON v.id=l.version_id
   WHERE l.native_key >= ($1||'/note/'||n.document_id||'/') COLLATE "C" AND l.native_key < ($1||'/note/'||n.document_id||'0') COLLATE "C"), n.updated_at)) AS last_change
  FROM boox_search_notebooks n
- WHERE n.updated_at>=$2 AND NOT EXISTS(SELECT 1 FROM alexandria_recognition_skip s WHERE s.source='boox' AND s.notebook_id=n.document_id))
+ WHERE boox_auto_allowed(n.document_id) AND n.updated_at>=$2 AND NOT EXISTS(SELECT 1 FROM alexandria_recognition_skip s WHERE s.source='boox' AND s.notebook_id=n.document_id))
 `
 const quietNotebookFilter = ` FROM changed WHERE last_change>=$2 AND last_change<now()-$3::interval`
 const quietNotebooks = quietNotebookChanges + `SELECT document_id, body` + quietNotebookFilter
@@ -58,6 +58,9 @@ func (s Service) AutoProcess(ctx context.Context, auto AutoConfig, cfg MinutesCo
 	since, e := s.automaticSince(ctx, auto.Seed)
 	if e != nil {
 		return false, e
+	}
+	if found, err := s.backfillFolder(ctx, recognize, summarize, auto, cfg); found || err != nil {
+		return found, err
 	}
 	if recognize {
 		if found, e := s.autoRecognize(ctx, since); found || e != nil {
@@ -113,9 +116,12 @@ func (s Service) autoRecognize(ctx context.Context, since time.Time) (bool, erro
 	if e != nil || n.Meta.Status != 1 {
 		return false, e
 	}
+	return s.queueMissing(ctx, id, n)
+}
+func (s Service) queueMissing(ctx context.Context, id string, n notebookSnapshot) (bool, error) {
 	book := recognition.Notebook{ID: id, Title: n.Meta.Title}
 	enrolled := map[string]bool{}
-	pageRows, e := s.DB.QueryContext(ctx, `SELECT page_id FROM boox_page_index WHERE notebook_id=$1`, id)
+	pageRows, e := s.DB.QueryContext(ctx, `SELECT page_id FROM boox_page_index WHERE notebook_id=$1 AND NOT (state='cancelled' AND detail='Automatic processing excluded by folder.')`, id)
 	if e != nil {
 		return false, e
 	}
@@ -143,7 +149,7 @@ func (s Service) autoRecognize(ctx context.Context, since time.Time) (bool, erro
 		return false, e
 	}
 	defer tx.Rollback()
-	if _, e = recognition.QueuePagesTx(ctx, tx, "boox", book, nums, uuid.NewString()); e != nil {
+	if _, e = recognition.QueuePagesTx(ctx, tx, "boox", book, nums, uuid.NewString(), true); e != nil {
 		if errors.Is(e, recognition.ErrNotebookDeleted) {
 			return false, nil
 		}
@@ -249,4 +255,52 @@ func recordingRefs(raw []byte) []string {
 		out = append(out, r.Key+"\x00"+r.SHA256)
 	}
 	return out
+}
+
+// A transition into scope earns one historical pass per enabled pipeline.
+// Claim a bounded slice with a timeout so interrupted work survives restarts.
+func (s Service) backfillFolder(ctx context.Context, ocr, audio bool, auto AutoConfig, cfg MinutesConfig) (bool, error) {
+	var id string
+	var pages bool
+	var ticket int64
+	err := s.DB.QueryRowContext(ctx, `WITH candidate AS (
+ SELECT f.notebook_id, f.pages AND $1 AND NOT alexandria_recognition_size_limited('boox',f.notebook_id) AND c.last_change<now()-$3::interval AS do_pages
+ FROM boox_auto_scope f JOIN boox_search_notebooks n ON n.document_id=f.notebook_id
+ CROSS JOIN LATERAL (SELECT greatest(n.updated_at,max(v.created_at)) AS last_change FROM boox_blob_live l JOIN boox_blob_version v ON v.id=l.version_id
+ WHERE l.native_key>=($5||'/note/'||n.document_id||'/') COLLATE "C" AND l.native_key<($5||'/note/'||n.document_id||'0') COLLATE "C") c
+ WHERE f.allowed AND f.next_at<=now() AND NOT EXISTS(SELECT 1 FROM alexandria_recognition_skip k WHERE k.source='boox' AND k.notebook_id=f.notebook_id)
+ AND ((f.pages AND $1 AND NOT alexandria_recognition_size_limited('boox',f.notebook_id) AND c.last_change<now()-$3::interval)
+ OR (f.recordings AND $2 AND c.last_change<now()-$4::interval))
+ ORDER BY f.next_at LIMIT 1 FOR UPDATE OF f SKIP LOCKED)
+ UPDATE boox_auto_scope f SET ticket=ticket+1,next_at=now()+interval '5 minutes' FROM candidate c WHERE f.notebook_id=c.notebook_id
+ RETURNING f.notebook_id,c.do_pages,f.ticket`, ocr, audio, interval(autoRecognizeQuiet), interval(max(auto.SummarizeQuiet, 0)), s.uid()).Scan(&id, &pages, &ticket)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	n, err := s.notebookSnapshot(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if pages {
+		if _, err = s.queueMissing(ctx, id, n); err != nil {
+			return false, err
+		}
+	} else if len(s.recordings(ctx, n)) > 0 {
+		err = s.requestMinutes(ctx, id, uuid.NewString(), n.Version, true, cfg, true)
+		if err != nil && !errors.Is(err, errMinutesAlreadyHandled) {
+			return false, err
+		}
+	}
+	_, err = s.DB.ExecContext(ctx, `UPDATE boox_auto_scope SET pages=pages AND NOT $3,recordings=recordings AND $3,next_at=now() WHERE notebook_id=$1 AND ticket=$2`, id, ticket, pages)
+	return true, err
+}
+
+// Check the lease again after rendering or preparing provider inputs.
+func (s Service) liveAILease(ctx context.Context, table, id, token string) (bool, error) {
+	var ok bool
+	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM `+table+` WHERE notebook_id=$1 AND lease_token=$2 AND (NOT automatic OR boox_auto_allowed(notebook_id)))`, id, token).Scan(&ok)
+	return ok, err
 }

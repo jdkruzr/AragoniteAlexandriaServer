@@ -6,6 +6,7 @@
 <nav class="seg" aria-label="{{t "View"}}"><a class="seg-opt" href="{{$d.PageLink}}" {{if not $d.Grid}}aria-current="page"{{end}}>{{t "Page"}}</a><a class="seg-opt" href="{{$d.GridLink}}" {{if $d.Grid}}aria-current="page"{{end}}>{{t "All pages"}}</a></nav>
 {{if not $d.Grid}}<a class="btn btn-ghost" href="{{$d.ZoomLink}}">{{if eq $d.Zoom "actual"}}{{t "Fit page"}}{{else}}{{t "Actual size"}}{{end}}</a>
 <a class="btn btn-ghost" href="{{$d.DetailsLink}}" aria-pressed="{{if $d.Details}}true{{else}}false{{end}}" data-details-toggle>{{t "Page details"}}</a>{{end}}</div>{{end}}</div>
+{{if $d.FolderExcluded}}<p class="notice">{{t "Automatic processing is off for this folder. Manual requests still work."}} <a href="/settings/automatic#folders">{{t "Notebook folders"}}</a></p>{{end}}
 {{if $d.Queued}}<p class="notice" role="status">{{t "Changes queued. Devices apply them on their next sync."}} <a href="/boox/manage?batch={{$d.Queued}}">{{t "View progress"}}</a></p>{{end}}
 {{if $d.Deleted}}<div class="notice notice-attention"><p>{{t "This notebook is deleted on your BOOX devices. Viewing it here doesn't restore it."}}</p>
 <form method="post" action="/boox/manage"><input type="hidden" name="step" value="queue"><input type="hidden" name="inline" value="1"><input type="hidden" name="token" value="{{$d.Token}}"><input type="hidden" name="return" value="{{$d.Return}}"><input type="hidden" name="selected" value="{{$d.Choice}}"><button class="btn btn-secondary" name="action" value="restore">{{t "Restore"}}</button></form></div>{{end}}

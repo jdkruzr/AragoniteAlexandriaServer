@@ -28,7 +28,7 @@ func settingsSection(r *http.Request) string {
 		"/settings":           {"password", "language", "theme", "about"},
 		"/settings/devices":   {"boox", "client", "add"},
 		"/settings/models":    {"provider", "minutes", "embedding"},
-		"/settings/automatic": {"automatic"},
+		"/settings/automatic": {"automatic", "folders"},
 		"/settings/actions":   {"note-actions"},
 		"/settings/search":    {"semantic-search"},
 		"/settings/calendar":  {"caldav", "subscriptions"},

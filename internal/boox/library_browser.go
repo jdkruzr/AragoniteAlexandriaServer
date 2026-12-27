@@ -337,6 +337,7 @@ func (s Service) snapshotLoader(ctx context.Context, n notebookSnapshot) booxpag
 }
 
 type notebookView struct {
+	FolderExcluded                                                bool
 	RecognitionEnabled, TypedText                                 bool
 	Recordings                                                    int
 	MinutesState, MinutesTopic                                    string
@@ -413,6 +414,10 @@ func (s Service) notebook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := notebookView{RecognitionEnabled: s.RecognitionEnabled, ID: n.Meta.UniqueID, Title: n.Meta.Title, Parent: n.Meta.ParentUniqueID, Number: num, Count: len(ids), Version: n.Version, Deleted: n.Meta.Status != 1}
+	if err := s.DB.QueryRowContext(r.Context(), "SELECT NOT boox_auto_allowed($1)", d.ID).Scan(&d.FolderExcluded); err != nil {
+		http.Error(w, "Folder policy unavailable", 500)
+		return
+	}
 	q := r.URL.Query()
 	if _, e := uuid.Parse(q.Get("queued")); e == nil {
 		d.Queued = q.Get("queued")

@@ -70,7 +70,7 @@ func (s Store) buildIndex(ctx context.Context, revision int64, enable bool) erro
 	if _, e = tx.ExecContext(ctx, `INSERT INTO alexandria_embedding_generation(id,endpoint,model,state) VALUES($1,$2,$3,'building')`, id, c.Embedding.URL, c.Embedding.Model); e != nil {
 		return e
 	}
-	if _, e = tx.ExecContext(ctx, `INSERT INTO alexandria_embedding_work(generation,note_key,page) SELECT $1,note_key,page FROM alexandria_note_content WHERE source IN ('forestnote','boox-page','boox-reading','boox-minutes')`, id); e != nil {
+	if _, e = tx.ExecContext(ctx, `INSERT INTO alexandria_embedding_work(generation,note_key,page,automatic) SELECT $1,note_key,page,false FROM alexandria_note_content WHERE source IN ('forestnote','boox-page','boox-reading','boox-minutes')`, id); e != nil {
 		return e
 	}
 	if e = activate(ctx, tx, id); e != nil {
@@ -154,7 +154,7 @@ func (s Store) RetryIndex(ctx context.Context) error {
 	if s.Bootstrap.Locked {
 		return errors.New("Provider settings are locked.")
 	}
-	_, e := s.DB.ExecContext(ctx, `UPDATE alexandria_embedding_work w SET failed=false,attempts=0,next_at=now() FROM alexandria_embedding_generation g WHERE g.id=w.generation AND g.state IN ('active','building') AND w.failed`)
+	_, e := s.DB.ExecContext(ctx, `UPDATE alexandria_embedding_work w SET automatic=false,failed=false,attempts=0,next_at=now() FROM alexandria_embedding_generation g WHERE g.id=w.generation AND g.state IN ('active','building') AND w.failed`)
 	return e
 }
 func (s Store) ProcessIndex(ctx context.Context) (bool, error) {
@@ -196,6 +196,12 @@ func (s Store) ProcessIndex(ctx context.Context) (bool, error) {
 		return fail()
 	}
 	for _, chunk := range chunks {
+		// Policy changes and source edits revoke the lease between chunks.
+		var current bool
+		if e = s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM alexandria_embedding_work w
+ WHERE generation=$1 AND note_key=$2 AND page=$3 AND lease=$4)`, id, key, page, token).Scan(&current); e != nil || !current {
+			return true, e
+		}
 		v, e := client.Embed(callCtx, chunk)
 		if e != nil || len(v) == 0 || len(v) > 16000 {
 			return fail()

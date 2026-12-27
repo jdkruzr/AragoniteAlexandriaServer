@@ -197,3 +197,149 @@ func TestAutomaticMinutesTraversesFinishedNotebooks(t *testing.T) {
 		})
 	}
 }
+
+func TestAutomaticFolders(t *testing.T) {
+	s := indexFixture(t)
+	s.RecognitionEnabled = true
+	ctx := t.Context()
+	exec := func(q string) {
+		t.Helper()
+		if _, err := s.DB.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(q string) {
+		t.Helper()
+		var ok bool
+		if err := s.DB.QueryRowContext(ctx, "SELECT "+q).Scan(&ok); err != nil || !ok {
+			t.Fatal(q, err)
+		}
+	}
+	exec(`UPDATE boox_auto_policy SET mode='exclude',folders=ARRAY['']; SELECT boox_auto_refresh()`)
+	check("NOT boox_auto_allowed('note')")
+	if err := s.QueuePage(ctx, "note", 1); err != nil {
+		t.Fatal(err)
+	}
+	check("EXISTS(SELECT 1 FROM boox_page_index WHERE state='queued' AND NOT automatic)")
+	exec(`UPDATE boox_page_index SET state='ready',text='old';
+ UPDATE boox_projection SET body=body||'{"title":"edit"}' WHERE document_id='note'`)
+	check("EXISTS(SELECT 1 FROM boox_page_index WHERE state='cancelled' AND automatic)")
+	exec(`INSERT INTO boox_projection(document_id,revision,domain,native_type,native_uid,body) SELECT 'work','1','notebook','0',native_uid,'{"uniqueId":"work","type":0,"status":1}' FROM boox_projection WHERE document_id='note';
+ UPDATE boox_projection SET body=body||'{"parentUniqueId":"work"}',updated_at=now()-interval '1 day' WHERE document_id='note';
+ UPDATE boox_blob_version SET created_at=now()-interval '1 day'`)
+	check("boox_auto_allowed('note')")
+	run := func(want bool) {
+		t.Helper()
+		got, e := s.AutoProcess(ctx, AutoConfig{Recognize: true}, MinutesConfig{})
+		if e != nil || got != want {
+			t.Fatal(got, e)
+		}
+	}
+	run(true)
+	check("EXISTS(SELECT 1 FROM boox_page_index WHERE state='queued' AND automatic)")
+	exec("SELECT boox_auto_refresh()")
+	run(false)
+	exec("UPDATE boox_auto_policy SET folders=ARRAY['work']; SELECT boox_auto_refresh()")
+	check("EXISTS(SELECT 1 FROM boox_page_index WHERE state='cancelled')")
+	exec("UPDATE boox_projection SET body=body||'{\"title\":\"renamed\"}' WHERE document_id='work'")
+	check("NOT boox_auto_allowed('note')")
+}
+
+func TestAutomaticFoldersProviderFencing(t *testing.T) {
+	s := indexFixture(t)
+	ctx := t.Context()
+	s.RecognitionEnabled = true
+	s.Actions = ActionsConfig{Enabled: true, Red: "task"}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := s.DB.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE boox_projection SET updated_at=now()-interval '1 day'; UPDATE boox_blob_version SET created_at=now()-interval '1 day';
+ INSERT INTO alexandria_embedding_generation(id,endpoint,model,state) VALUES('emb','http://synthetic.invalid','test','active')`)
+	if found, err := s.AutoProcess(ctx, AutoConfig{Recognize: true, Seed: time.Now().Add(-48 * time.Hour)}, MinutesConfig{}); !found || err != nil {
+		t.Fatal(found, err)
+	}
+	o := &testOCR{hook: func() {
+		exec("UPDATE boox_auto_policy SET mode='exclude',folders=ARRAY['']; SELECT boox_auto_refresh()")
+	}}
+	if found, err := s.ProcessPageIndex(ctx, o, ""); !found || err != nil || o.calls != 1 {
+		t.Fatal(found, err, o.calls)
+	}
+	var ok bool
+	check := func(q string) {
+		t.Helper()
+		if e := s.DB.QueryRowContext(ctx, "SELECT "+q).Scan(&ok); e != nil || !ok {
+			t.Fatal(q, e)
+		}
+	}
+	check("EXISTS(SELECT 1 FROM boox_page_index WHERE state='cancelled' AND text='')")
+	if e := s.QueuePage(ctx, "note", 1); e != nil {
+		t.Fatal(e)
+	}
+	o.hook = nil
+	if found, err := s.ProcessPageIndex(ctx, o, ""); !found || err != nil || o.calls != 2 {
+		t.Fatal(found, err, o.calls)
+	}
+	check("EXISTS(SELECT 1 FROM boox_page_index WHERE state='ready' AND text<>'')")
+	check("NOT EXISTS(SELECT 1 FROM alexandria_embedding_work)")
+	ink := []pageInk{{Color: "red", Hash: "synthetic", Newest: time.Now().Add(time.Hour)}}
+	if n, e := s.noteInk(ctx, "note", "page", ink, false); n != 0 || e != nil {
+		t.Fatal(n, e)
+	}
+	if n, e := s.noteInk(ctx, "note", "page", ink, true); n != 1 || e != nil {
+		t.Fatal(n, e)
+	}
+	exec("UPDATE boox_auto_policy SET mode='all'; SELECT boox_auto_refresh()")
+	check("EXISTS(SELECT 1 FROM alexandria_embedding_work)")
+	exec("UPDATE boox_auto_policy SET mode='exclude'; SELECT boox_auto_refresh()")
+	check("EXISTS(SELECT 1 FROM alexandria_note_action WHERE state='queued' AND NOT automatic)")
+	check("EXISTS(SELECT 1 FROM alexandria_search_live WHERE notebook_id='note' AND body_text<>'')")
+}
+
+func TestAutomaticFoldersRecordingsAndManualMinutes(t *testing.T) {
+	s := indexFixture(t)
+	ctx := t.Context()
+	s.RecognitionEnabled = true
+	cfg := MinutesConfig{Enabled: true, Transcriber: "synthetic-whisper", Summarizer: "synthetic-llm", Identity: "t1"}
+	exec := func(q string) {
+		t.Helper()
+		if _, e := s.DB.ExecContext(ctx, q); e != nil {
+			t.Fatal(e)
+		}
+	}
+	exec("UPDATE boox_auto_policy SET mode='exclude',folders=ARRAY['']; SELECT boox_auto_refresh()")
+	putNoteBlob(t, s, "resource/data/rec.mp3", syntheticONY1(t, []byte("ID3 synthetic mp3 body")))
+	putNoteBlob(t, s, "resource/pb/res#1", syntheticResource("res", "Standup", "rec.mp3", 1791928241345, 61000))
+	exec("UPDATE boox_projection SET updated_at=now()-interval '1 day'; UPDATE boox_blob_version SET created_at=now()-interval '1 day'")
+	run := func(want bool) {
+		t.Helper()
+		got, e := s.AutoProcess(ctx, AutoConfig{Summarize: true, Seed: time.Now().Add(-time.Hour)}, cfg)
+		if e != nil || got != want {
+			t.Fatal(got, e)
+		}
+	}
+	run(false)
+	exec("UPDATE boox_auto_policy SET mode='all'; SELECT boox_auto_refresh()")
+	run(true)
+	exec("UPDATE boox_auto_policy SET mode='exclude'; SELECT boox_auto_refresh()")
+	check := func(state string, automatic bool) {
+		t.Helper()
+		for _, table := range []string{"alexandria_note_minutes", "alexandria_transcription", "boox_page_index"} {
+			var ok bool
+			if err := s.DB.QueryRowContext(ctx, "SELECT state=$1 AND automatic=$2 FROM "+table+" WHERE notebook_id='note'", state, automatic).Scan(&ok); err != nil || !ok {
+				t.Fatal(table, state, err)
+			}
+		}
+	}
+	check("cancelled", true)
+	n, err := s.notebookSnapshot(ctx, "note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.RequestMinutes(ctx, "note", "e5dc3471-f301-4231-9f03-b70bbd92414a", n.Version, true, cfg); err != nil {
+		t.Fatal(err)
+	}
+	check("queued", false)
+}

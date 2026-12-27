@@ -253,9 +253,16 @@ func (s Service) requestMinutes(ctx context.Context, id, request, version string
 		return e
 	}
 	if automatic {
-		var state string
+		var allowed bool
+		if e = tx.QueryRowContext(ctx, "SELECT boox_auto_allowed($1)", id).Scan(&allowed); e != nil {
+			return e
+		}
+		if !allowed {
+			return errMinutesAlreadyHandled
+		}
+		var state, detail string
 		var raw []byte
-		e = tx.QueryRowContext(ctx, `SELECT state,recordings FROM alexandria_note_minutes WHERE source='boox' AND notebook_id=$1 FOR UPDATE`, id).Scan(&state, &raw)
+		e = tx.QueryRowContext(ctx, `SELECT state,recordings,detail FROM alexandria_note_minutes WHERE source='boox' AND notebook_id=$1 FOR UPDATE`, id).Scan(&state, &raw, &detail)
 		if e != nil && !errors.Is(e, sql.ErrNoRows) {
 			return e
 		}
@@ -266,7 +273,7 @@ func (s Service) requestMinutes(ctx context.Context, id, request, version string
 		for _, key := range recordingRefs(raw) {
 			have[key] = true
 		}
-		fresh := false
+		fresh := state == "cancelled" && detail == "Automatic processing excluded by folder."
 		for _, r := range recs {
 			if !have[r.Key+"\x00"+r.SHA256] {
 				fresh = true
@@ -290,15 +297,15 @@ func (s Service) requestMinutes(ctx context.Context, id, request, version string
 			}
 		}
 		if len(nums) > 0 {
-			if _, e = recognition.QueuePagesTx(ctx, tx, "boox", book, nums, request); e != nil {
+			if _, e = recognition.QueuePagesTx(ctx, tx, "boox", book, nums, request, automatic); e != nil {
 				return e
 			}
 		}
 	}
 	for _, r := range recs {
-		if _, e = tx.ExecContext(ctx, `INSERT INTO alexandria_transcription(source,notebook_id,resource_key,sha256,config_hash) VALUES('boox',$1,$2,$3,$4)
- ON CONFLICT(source,notebook_id,resource_key,sha256) DO UPDATE SET state='queued',config_hash=excluded.config_hash,attempts=0,next_at=now(),lease_token='',lease_until=NULL,detail='',updated_at=now()
- WHERE alexandria_transcription.state='failed' OR alexandria_transcription.state='ready' AND alexandria_transcription.config_hash<>excluded.config_hash`, id, r.Key, r.SHA256, cfg.Identity); e != nil {
+		if _, e = tx.ExecContext(ctx, `INSERT INTO alexandria_transcription(source,notebook_id,resource_key,sha256,config_hash,automatic) VALUES('boox',$1,$2,$3,$4,$5)
+ ON CONFLICT(source,notebook_id,resource_key,sha256) DO UPDATE SET automatic=excluded.automatic,state='queued',config_hash=excluded.config_hash,attempts=0,next_at=now(),lease_token='',lease_until=NULL,detail='',updated_at=now()
+ WHERE (NOT excluded.automatic AND alexandria_transcription.automatic AND alexandria_transcription.state IN ('queued','processing')) OR alexandria_transcription.state IN ('failed','cancelled') OR alexandria_transcription.state='ready' AND alexandria_transcription.config_hash<>excluded.config_hash`, id, r.Key, r.SHA256, cfg.Identity, automatic); e != nil {
 			return e
 		}
 	}
@@ -306,8 +313,8 @@ func (s Service) requestMinutes(ctx context.Context, id, request, version string
 	if raw == nil || string(raw) == "null" {
 		raw = []byte("[]")
 	}
-	if _, e = tx.ExecContext(ctx, `INSERT INTO alexandria_note_minutes(source,notebook_id,request_id,recordings) VALUES('boox',$1,$2,$3)
- ON CONFLICT(source,notebook_id) DO UPDATE SET request_id=excluded.request_id,state='queued',recordings=excluded.recordings,attempts=0,next_at=now(),lease_token='',lease_until=NULL,detail='',requested_at=now(),updated_at=now()`, id, request, raw); e != nil {
+	if _, e = tx.ExecContext(ctx, `INSERT INTO alexandria_note_minutes(source,notebook_id,request_id,recordings,automatic) VALUES('boox',$1,$2,$3,$4)
+ ON CONFLICT(source,notebook_id) DO UPDATE SET automatic=excluded.automatic,request_id=excluded.request_id,state='queued',recordings=excluded.recordings,attempts=0,next_at=now(),lease_token='',lease_until=NULL,detail='',requested_at=now(),updated_at=now()`, id, request, raw, automatic); e != nil {
 		return e
 	}
 	return tx.Commit()
@@ -321,10 +328,10 @@ func (s Service) ControlMinutes(ctx context.Context, id, action string) error {
 	case "cancel":
 		q = `UPDATE alexandria_note_minutes SET state='cancelled',lease_token='',lease_until=NULL,detail='Cancelled.',updated_at=now() WHERE source='boox' AND notebook_id=$1 AND state IN ('queued','processing')`
 	case "retry":
-		if _, e := s.DB.ExecContext(ctx, `UPDATE alexandria_transcription t SET state='queued',attempts=0,next_at=now(),detail='',updated_at=now() FROM alexandria_note_minutes m, jsonb_array_elements(m.recordings) r WHERE m.source='boox' AND m.notebook_id=$1 AND t.source=m.source AND t.notebook_id=m.notebook_id AND t.resource_key=r->>'key' AND t.sha256=r->>'sha256' AND t.state='failed'`, id); e != nil {
+		if _, e := s.DB.ExecContext(ctx, `UPDATE alexandria_transcription t SET automatic=false,state='queued',attempts=0,next_at=now(),detail='',updated_at=now() FROM alexandria_note_minutes m, jsonb_array_elements(m.recordings) r WHERE m.source='boox' AND m.notebook_id=$1 AND t.source=m.source AND t.notebook_id=m.notebook_id AND t.resource_key=r->>'key' AND t.sha256=r->>'sha256' AND t.state IN ('failed','cancelled')`, id); e != nil {
 			return e
 		}
-		q = `UPDATE alexandria_note_minutes SET state='queued',attempts=0,next_at=now(),lease_token='',lease_until=NULL,detail='',updated_at=now() WHERE source='boox' AND notebook_id=$1 AND state IN ('failed','cancelled')`
+		q = `UPDATE alexandria_note_minutes SET automatic=false,state='queued',attempts=0,next_at=now(),lease_token='',lease_until=NULL,detail='',updated_at=now() WHERE source='boox' AND notebook_id=$1 AND state IN ('failed','cancelled')`
 	default:
 		return errors.New("Unknown action.")
 	}
@@ -350,7 +357,7 @@ func (s Service) processTranscription(ctx context.Context, stt *speech.Client, i
 	var attempts int
 	token := uuid.NewString()
 	e := s.DB.QueryRowContext(ctx, `UPDATE alexandria_transcription t SET state='processing',lease_token=$1,lease_until=now()+interval '35 minutes',updated_at=now()
- WHERE (source,notebook_id,resource_key,sha256)=(SELECT source,notebook_id,resource_key,sha256 FROM alexandria_transcription WHERE source='boox' AND state IN ('queued','processing') AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+ WHERE (source,notebook_id,resource_key,sha256)=(SELECT source,notebook_id,resource_key,sha256 FROM alexandria_transcription WHERE source='boox' AND (NOT automatic OR boox_auto_allowed(notebook_id)) AND state IN ('queued','processing') AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED)
  RETURNING notebook_id,resource_key,sha256,attempts`, token).Scan(&id, &key, &sha, &attempts)
 	if errors.Is(e, sql.ErrNoRows) {
 		return false, nil
@@ -397,6 +404,10 @@ func (s Service) processTranscription(ctx context.Context, stt *speech.Client, i
 		return true, e
 	}
 	work, cancel := context.WithTimeout(ctx, limit)
+	if ok, err := s.liveAILease(ctx, "alexandria_transcription", id, token); err != nil || !ok {
+		cancel()
+		return true, err
+	}
 	result, e := stt.Transcribe(work, name, audio)
 	cancel()
 	if e != nil {
@@ -417,7 +428,7 @@ func (s Service) processSummary(ctx context.Context, summary minutes.Completer, 
 	var raw []byte
 	token := uuid.NewString()
 	e := s.DB.QueryRowContext(ctx, `UPDATE alexandria_note_minutes m SET state='processing',lease_token=$1,lease_until=now()+interval '15 minutes',updated_at=now()
- WHERE (source,notebook_id)=(SELECT source,notebook_id FROM alexandria_note_minutes WHERE source='boox' AND state IN ('queued','processing') AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+ WHERE (source,notebook_id)=(SELECT source,notebook_id FROM alexandria_note_minutes WHERE source='boox' AND (NOT automatic OR boox_auto_allowed(notebook_id)) AND state IN ('queued','processing') AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED)
  RETURNING notebook_id,request_id::text,attempts,recordings`, token).Scan(&id, &request, &attempts, &raw)
 	if errors.Is(e, sql.ErrNoRows) {
 		return false, nil
@@ -536,6 +547,10 @@ func (s Service) processSummary(ctx context.Context, summary minutes.Completer, 
 	}
 	inputHash := minutesInputHash(ids, pages, in.Tags, s.Minutes.Instructions)
 	work, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	if ok, err := s.liveAILease(ctx, "alexandria_note_minutes", id, token); err != nil || !ok {
+		cancel()
+		return true, err
+	}
 	m, e := minutes.Summarize(work, summary, s.Minutes.Instructions, in)
 	cancel()
 	if e != nil {

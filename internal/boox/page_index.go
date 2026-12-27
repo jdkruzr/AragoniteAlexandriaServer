@@ -51,7 +51,7 @@ func (s Service) QueuePage(ctx context.Context, id string, num int) error {
 		return errors.New("page unavailable")
 	}
 	_, e = tx.ExecContext(ctx, `INSERT INTO boox_page_index(notebook_id,page_id,page_number) VALUES($1,$2,$3)
- ON CONFLICT(notebook_id,page_id) DO UPDATE SET state='queued',request_version=boox_page_index.request_version+1,lease_token='',lease_until=NULL,next_at=now(),attempts=0,detail='',updated_at=now() WHERE boox_page_index.state NOT IN ('processing','paused','skipped')`, id, ids[num-1], num)
+ ON CONFLICT(notebook_id,page_id) DO UPDATE SET automatic=false,state='queued',request_version=boox_page_index.request_version+1,lease_token='',lease_until=NULL,next_at=now(),attempts=0,detail='',updated_at=now() WHERE boox_page_index.state NOT IN ('processing','paused','skipped')`, id, ids[num-1], num)
 	if e != nil {
 		return e
 	}
@@ -93,7 +93,7 @@ func (s Service) ProcessPageIndex(ctx context.Context, ocr notes.OCR, prompt str
 	var num, attempts int
 	token := uuid.NewString()
 	e := s.DB.QueryRowContext(ctx, `UPDATE boox_page_index p SET state='processing',lease_token=$1,lease_until=now()+interval '5 minutes'
- WHERE (notebook_id,page_id)=(SELECT notebook_id,page_id FROM boox_page_index WHERE state IN ('queued','processing') AND NOT alexandria_recognition_size_limited('boox',notebook_id) AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED)
+ WHERE (notebook_id,page_id)=(SELECT notebook_id,page_id FROM boox_page_index WHERE state IN ('queued','processing') AND (NOT automatic OR boox_auto_allowed(notebook_id)) AND NOT alexandria_recognition_size_limited('boox',notebook_id) AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED)
  RETURNING notebook_id,page_id,page_number,request_version,attempts,ocr_hash,ocr_text`, token).Scan(&id, &page, &num, &version, &attempts, &oldHash, &oldOCR)
 	if errors.Is(e, sql.ErrNoRows) {
 		return false, nil
@@ -200,6 +200,9 @@ func (s Service) ProcessPageIndex(ctx context.Context, ocr notes.OCR, prompt str
 		}
 		if _, e = s.DB.ExecContext(ctx, `UPDATE alexandria_recognition_job j SET image_width=$4,image_height=$5,image_bytes=$6 FROM boox_page_index p WHERE j.id=p.job_id AND p.notebook_id=$1 AND p.page_id=$2 AND p.lease_token=$3`, id, page, token, info.Width, info.Height, info.Bytes); e != nil {
 			return true, e
+		}
+		if ok, err := s.liveAILease(ctx, "boox_page_index", id, token); err != nil || !ok {
+			return true, err
 		}
 		recognitionCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		text, e = ocr.Recognize(recognitionCtx, jpegData, prompt)

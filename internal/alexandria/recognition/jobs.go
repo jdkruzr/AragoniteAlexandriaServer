@@ -192,13 +192,19 @@ func (s Store) Queue(ctx context.Context, source string, n Notebook, from, to in
 // QueuePagesTx schedules selected pages into one batch inside the caller's
 // transaction (minutes requests recognize missing pages with their recordings).
 // Pages already queued or running are left to their existing jobs.
-func QueuePagesTx(ctx context.Context, tx *sql.Tx, source string, n Notebook, numbers []int, request string) (int, error) {
+func QueuePagesTx(ctx context.Context, tx *sql.Tx, source string, n Notebook, numbers []int, request string, automatic bool) (int, error) {
+	if automatic && source == "boox" {
+		var allowed bool
+		if err := tx.QueryRowContext(ctx, "SELECT boox_auto_allowed($1)", n.ID).Scan(&allowed); err != nil || !allowed {
+			return 0, err
+		}
+	}
 	total := 0
 	for _, num := range numbers {
 		if num < 1 || num > len(n.Pages) {
 			return 0, errors.New("Invalid page selection")
 		}
-		_, count, e := queueTx(ctx, tx, source, n, num, num, false, request, true)
+		_, count, e := queueOriginTx(ctx, tx, source, n, num, num, false, request, true, automatic)
 		if errors.Is(e, ErrNotebookSkipped) || errors.Is(e, ErrNotebookTooLarge) {
 			return total, nil
 		}
@@ -211,6 +217,9 @@ func QueuePagesTx(ctx context.Context, tx *sql.Tx, source string, n Notebook, nu
 }
 
 func queueTx(ctx context.Context, tx *sql.Tx, source string, n Notebook, from, to int, force bool, request string, appendBatch bool) (string, int, error) {
+	return queueOriginTx(ctx, tx, source, n, from, to, force, request, appendBatch, false)
+}
+func queueOriginTx(ctx context.Context, tx *sql.Tx, source string, n Notebook, from, to int, force bool, request string, appendBatch, automatic bool) (string, int, error) {
 	if _, e := uuid.Parse(request); e != nil {
 		return "", 0, errors.New("Invalid request token")
 	}
@@ -259,9 +268,9 @@ func queueTx(ctx context.Context, tx *sql.Tx, source string, n Notebook, from, t
 	for _, p := range selected {
 		var job string
 		if source == "boox" {
-			e = tx.QueryRowContext(ctx, `INSERT INTO boox_page_index(notebook_id,page_id,page_number) VALUES($1,$2,$3)
- ON CONFLICT(notebook_id,page_id) DO UPDATE SET state='queued',request_version=boox_page_index.request_version+1,lease_token='',lease_until=NULL,next_at=now(),attempts=0,detail='',ocr_hash=CASE WHEN $4 THEN '' ELSE boox_page_index.ocr_hash END
- WHERE boox_page_index.state IN ('ready','failed','blocked','cancelled') RETURNING job_id::text`, n.ID, p.ID, p.Number, force).Scan(&job)
+			e = tx.QueryRowContext(ctx, `INSERT INTO boox_page_index(notebook_id,page_id,page_number,automatic) VALUES($1,$2,$3,$5)
+ ON CONFLICT(notebook_id,page_id) DO UPDATE SET automatic=excluded.automatic,state='queued',request_version=boox_page_index.request_version+1,lease_token='',lease_until=NULL,next_at=now(),attempts=0,detail='',ocr_hash=CASE WHEN $4 THEN '' ELSE boox_page_index.ocr_hash END
+ WHERE boox_page_index.state IN ('ready','failed','blocked','cancelled') RETURNING job_id::text`, n.ID, p.ID, p.Number, force, automatic).Scan(&job)
 		} else {
 			e = tx.QueryRowContext(ctx, `INSERT INTO alexandria_page_dirty(page_id) VALUES($1) ON CONFLICT(page_id) DO UPDATE SET state='queued',dirtied_at=clock_timestamp(),attempts=0,next_at=now(),lease_until=NULL,lease_token=NULL,detail='' WHERE alexandria_page_dirty.state IN ('ready','failed','blocked','cancelled') RETURNING job_id::text`, p.ID).Scan(&job)
 			if e == nil && force {
@@ -417,7 +426,7 @@ func applyControl(ctx context.Context, tx *sql.Tx, targets []controlTarget, acti
 	var count int64
 	for _, t := range targets {
 		table := "boox_page_index"
-		extra := ",request_version=request_version+1,lease_token=''"
+		extra := ",automatic=false,request_version=request_version+1,lease_token=''"
 		if t.source == "client" {
 			table = "alexandria_page_dirty"
 			extra = ",lease_token=NULL"

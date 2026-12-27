@@ -26,6 +26,11 @@ func TestRecognitionSizeBrowserFixture(t *testing.T) {
 	if _, e := db.ExecContext(ctx, `INSERT INTO boox_projection(document_id,revision,domain,native_type,body) SELECT 'large','1-a','notebook','1',jsonb_build_object('uniqueId','large','type',1,'status',1,'title','Synthetic oversized notebook','pageNameList',(SELECT jsonb_agg('p'||i) FROM generate_series(1,101) i))`); e != nil {
 		t.Fatal(e)
 	}
+	if _, err := db.Exec(`INSERT INTO boox_projection(document_id,revision,domain,native_type,body)
+ SELECT id,'1','notebook',kind,jsonb_build_object('uniqueId',id,'type',kind,'status',1,'parentUniqueId',parent,'title',id)
+ FROM (VALUES ('Work','','0'),('Child','Work','0'),('Note','Child','1')) AS tree(id,parent,kind)`); err != nil {
+		t.Fatal(err)
+	}
 	provider := &providers.Store{DB: db, LibraryID: env.ID, Bootstrap: providers.Bootstrap{Key: bytes.Repeat([]byte{7}, 32), Defaults: providers.Config{OCR: providers.OCRConfig{Enabled: true, Format: "openai", URL: "https://synthetic.invalid", Model: "synthetic"}}}}
 	if e := provider.Ensure(ctx); e != nil {
 		t.Fatal(e)

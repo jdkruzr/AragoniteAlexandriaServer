@@ -17,5 +17,30 @@
 </form>
 </section>
 {{else}}<p class="set-lede">{{t "AI tools and recognition are configured by this deployment."}}</p>{{end}}
+{{with $d.Folders}}
+<section class="set-group" id="folders">
+<h2>{{t "Notebook folders"}}</h2>
+<p class="set-desc">{{t "Choose where Alexandria automatically recognizes pages, finds actions, transcribes audio, creates minutes and indexes text for semantic search."}}</p>
+{{template "group-notice" ($.Group "folders")}}
+<form method="post" action="/settings/automatic/folders" class="stack set-form" id="folder-policy">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<fieldset><legend>{{t "Automatic processing"}}</legend>
+<label><input type="radio" name="mode" value="all" {{if eq .Mode "all"}}checked{{end}}> {{t "All folders"}}</label>
+<label><input type="radio" name="mode" value="include" {{if eq .Mode "include"}}checked{{end}}> {{t "Only selected folders"}}</label>
+<label><input type="radio" name="mode" value="exclude" {{if eq .Mode "exclude"}}checked{{end}}> {{t "All folders except selected folders"}}</label>
+</fieldset>
+<p class="hint">{{t "Each selection includes all current and future subfolders. Skip individual notebooks separately."}}</p>
+<fieldset id="folder-choices"><legend>{{t "Notebook folders"}}</legend>{{template "auto-tree" .Folders}}</fieldset>
+<p aria-live="polite"><strong><output id="folder-count">{{.Allowed}}</output> / {{.Total}}</strong> {{t "in automatic scope"}} · <output id="folder-added">0</output> {{t "newly included"}}</p>
+<p class="notice">{{t "Newly included notebooks automatically catch up on outstanding work, including older pages and recordings. Provider charges may apply."}}</p>
+<p class="hint">{{t "Manual and bulk requests work everywhere. Existing results stay searchable."}}</p>
+<div class="set-actions"><button class="btn btn-primary">{{t "Save"}}</button>{{template "saved" ($.Group "folders")}}</div>
+</form></section>
+<script src="/static/folders.js?v={{version}}" defer></script>
+{{end}}
 </div></div>
 {{end}}
+{{define "auto-tree"}}{{range .}}
+<div class="folder-row"><label><input type="checkbox" name="folder" value="{{.ID}}" data-direct="{{.Direct}}" {{if .Selected}}checked{{end}}> {{if .Missing}}{{t "Unavailable folder"}} · {{.ID}}{{else if .ID}}{{.Title}}{{else}}{{t "Unfiled notebooks"}}{{end}} ({{.Count}})</label>
+{{if .Children}}<details open><summary>{{t "Subfolders"}}</summary>{{template "auto-tree" .Children}}</details>{{end}}</div>
+{{end}}{{end}}

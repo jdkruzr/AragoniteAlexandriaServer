@@ -2,6 +2,7 @@
 <div class="rec-head"><div><h1>{{t "Recognition"}} {{template "help" "recognition.automatic"}}</h1>
 <p class="lib-sub">{{if eq $d.Mode "auto"}}{{t "Automatic recognition is on"}} · {{$d.Model}}{{else if eq $d.Mode "manual"}}{{t "Pages are recognized when you ask"}} · {{$d.Model}}{{else}}{{t "No recognition provider is set up"}}{{end}} · <a href="/settings/models">{{if $d.Model}}{{t "Change"}}{{else}}{{t "Set one up"}}{{end}}</a></p></div>
 <div class="rec-actions"><a class="btn btn-secondary" href="/jobs/new">{{icon "notebook"}} {{t "Recognize one notebook…"}}</a><a class="btn btn-primary" href="/jobs/library">{{icon "stack"}} {{t "Recognize a library…"}}</a></div></div>
+{{with $d.Coverage}}<p class="lib-sub"><a href="/settings/automatic#folders">{{t "Notebook folders"}}</a> · {{.Allowed}} / {{.Total}} {{t "in automatic scope"}} · {{.Pending}} {{t "awaiting backfill"}}</p>{{end}}
 <div class="rec-toolbar"><nav class="seg" aria-label="{{t "Recognition"}}">
 <a class="seg-opt" href="/jobs?tab=active{{if $d.Source}}&amp;source={{$d.Source}}{{end}}" {{if eq $d.Tab "active"}}aria-current="page"{{end}}>{{t "Active {{.Count}}" $d.ActiveCount}}</a>
 <a class="seg-opt" href="/jobs?tab=attention{{if $d.Source}}&amp;source={{$d.Source}}{{end}}" {{if eq $d.Tab "attention"}}aria-current="page"{{end}}>{{t "Needs attention {{.Count}}" $d.Tally.Attention}}</a>

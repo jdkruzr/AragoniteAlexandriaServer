@@ -1012,3 +1012,8 @@ form.consent legend { padding:0; margin-bottom:var(--space-1); }
 .min-body .recording h3, .min-none .recording h3 { margin:0; font-size:16px; }
 .min-body .recording + .recording, .min-none .recording + .recording { margin-top:var(--space-3); padding-top:var(--space-3); }
 .upload-table th:first-child { width:50%; }
+
+#folder-choices .folder-row { overflow-wrap: anywhere; padding-block: .25rem; }
+#folder-choices details { margin-inline-start: min(1.25rem, 3vw); border-inline-start: 1px solid currentColor; padding-inline-start: .75rem; }
+#folder-choices summary { cursor: pointer; font-size: .9em; }
+#folder-choices .inherited > label { font-style: italic; }

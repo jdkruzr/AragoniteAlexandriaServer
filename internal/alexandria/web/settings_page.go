@@ -92,6 +92,7 @@ type operatorView struct {
 }
 
 func (d Deps) settingsPageRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /settings/automatic/folders", d.saveFolders)
 	for _, s := range append(settingsEntries, settingsEntry{"operator", "Operator tools", "/settings/operator"}) {
 		id := s.ID
 		mux.HandleFunc("GET "+s.Path, func(w http.ResponseWriter, r *http.Request) { d.settingsPage(w, r, id, nil, nil) })
@@ -156,6 +157,9 @@ func (d Deps) settingsPage(w http.ResponseWriter, r *http.Request, tab string, o
 		err = d.tokens(ctx, data)
 	case "models", "automatic", "actions", "search", "operator":
 		err = d.providerSettings(ctx, tab, override, data)
+		if err == nil && tab == "automatic" && d.Status.NativeBOOX {
+			data["Folders"], err = loadFolders(ctx, d.DB)
+		}
 		if err == nil && tab == "operator" {
 			var v operatorView
 			if v, err = d.operator(ctx); err == nil {

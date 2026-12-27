@@ -11,6 +11,7 @@ import (
 // recognitionView is the Recognition page: a tab of current work for one
 // source or all of them.
 type recognitionView struct {
+	Coverage    *folderPolicy
 	Source, Tab string
 	// Sources shows the source switch; without BOOX there is only the Client.
 	Sources, WorkTab bool
@@ -54,6 +55,13 @@ func (d Deps) recognitionPage(w http.ResponseWriter, r *http.Request, store reco
 	q := r.URL.Query()
 	ctx := r.Context()
 	v := recognitionView{Source: q.Get("source"), Sources: d.Status.NativeBOOX, WorkTab: d.BOOXWork != nil, Model: d.Status.OCR}
+	if v.Sources {
+		v.Coverage = &folderPolicy{}
+		if err := folderCounts(ctx, d.DB, v.Coverage); err != nil {
+			d.fail(w, err)
+			return
+		}
+	}
 	if v.Source != "boox" && v.Source != "client" || !d.Status.NativeBOOX {
 		v.Source = ""
 	}

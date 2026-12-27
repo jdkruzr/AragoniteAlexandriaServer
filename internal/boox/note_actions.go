@@ -101,6 +101,12 @@ func (s Service) actionsSince(ctx context.Context) (time.Time, error) {
 // noteInk queues note actions for a page's colored ink when it is new or
 // changed. force (the page's Find actions button) ignores when it was written.
 func (s Service) noteInk(ctx context.Context, id, page string, ink []pageInk, force bool) (int, error) {
+	if !force {
+		var allowed bool
+		if e := s.DB.QueryRowContext(ctx, "SELECT boox_auto_allowed($1)", id).Scan(&allowed); e != nil || !allowed {
+			return 0, e
+		}
+	}
 	if !s.Actions.Enabled || len(ink) == 0 {
 		return 0, nil
 	}
@@ -118,9 +124,9 @@ func (s Service) noteInk(ctx context.Context, id, page string, ink []pageInk, fo
 		if !force && (in.Newest.IsZero() || in.Newest.Before(since)) {
 			continue
 		}
-		res, e := s.DB.ExecContext(ctx, `INSERT INTO alexandria_note_action(source,notebook_id,page_id,color,action,ink_hash,page_saved_at)
- VALUES('boox',$1,$2,$3,$4,$5,$6)
- ON CONFLICT(source,notebook_id,page_id,color) DO UPDATE SET action=EXCLUDED.action,ink_hash=EXCLUDED.ink_hash,page_saved_at=EXCLUDED.page_saved_at,
+		res, e := s.DB.ExecContext(ctx, `INSERT INTO alexandria_note_action(source,notebook_id,page_id,color,action,ink_hash,page_saved_at,automatic)
+ VALUES('boox',$1,$2,$3,$4,$5,$6,NOT $7)
+ ON CONFLICT(source,notebook_id,page_id,color) DO UPDATE SET automatic=EXCLUDED.automatic,action=EXCLUDED.action,ink_hash=EXCLUDED.ink_hash,page_saved_at=EXCLUDED.page_saved_at,
   state='queued',attempts=0,next_at=now(),lease_token='',lease_until=NULL,detail='',requested_at=now(),updated_at=now()
  WHERE alexandria_note_action.ink_hash<>EXCLUDED.ink_hash OR alexandria_note_action.action<>EXCLUDED.action OR ($7 AND alexandria_note_action.state<>'processing')`,
 			id, page, in.Color, action, in.Hash, nullTime(in.Newest), force)
@@ -169,7 +175,7 @@ func (s Service) ProcessNoteActions(ctx context.Context, ocr notes.OCR, summary 
 	var saved sql.NullTime
 	token := uuid.NewString()
 	e := s.DB.QueryRowContext(ctx, `UPDATE alexandria_note_action a SET state='processing',lease_token=$1,lease_until=now()+interval '10 minutes',updated_at=now()
- WHERE (source,notebook_id,page_id,color)=(SELECT source,notebook_id,page_id,color FROM alexandria_note_action WHERE source='boox' AND state IN ('queued','processing') AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+ WHERE (source,notebook_id,page_id,color)=(SELECT source,notebook_id,page_id,color FROM alexandria_note_action WHERE source='boox' AND (NOT automatic OR boox_auto_allowed(notebook_id)) AND state IN ('queued','processing') AND next_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED)
  RETURNING notebook_id,page_id,color,action,attempts,input_hash,ocr_text,page_saved_at`, token).Scan(&id, &page, &color, &action, &attempts, &oldInput, &oldText, &saved)
 	if errors.Is(e, sql.ErrNoRows) {
 		return false, nil
@@ -237,6 +243,9 @@ func (s Service) ProcessNoteActions(ctx context.Context, ocr notes.OCR, summary 
 	input := hex.EncodeToString(sum[:])
 	text := oldText
 	if input != oldInput {
+		if ok, err := s.liveAILease(ctx, "alexandria_note_action", id, token); err != nil || !ok {
+			return true, err
+		}
 		rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		text, e = ocr.Recognize(rctx, jpegData, noteactions.OCRPrompt)
 		cancel()
@@ -276,6 +285,9 @@ func (s Service) ProcessNoteActions(ctx context.Context, ocr notes.OCR, summary 
 	instructions := s.Actions.TaskInstructions
 	if action == "event" {
 		instructions = s.Actions.EventInstructions
+	}
+	if ok, err := s.liveAILease(ctx, "alexandria_note_action", id, token); err != nil || !ok {
+		return true, err
 	}
 	items, e := noteactions.Extract(ctx, summary, action, instructions, noteactions.Input{Notebook: n.Meta.Title, Page: num, Written: written, Zone: zone, Text: text, PageText: pageText})
 	if errors.Is(e, noteactions.ErrFormat) {
