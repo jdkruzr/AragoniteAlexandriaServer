@@ -1,6 +1,6 @@
 # Alexandria Server — current handoff
 
-Updated 2026-11-30. Work continues on `main`. The Server port resumed on
+Updated 2026-12-27. Work continues on `main`. The Server port resumed on
 2026-10-06 and is deployed; the September pause is historical.
 
 ## Source and publication
@@ -12,7 +12,18 @@ No version tag or GitHub Release was created.
 
 ## Deployed checkpoint
 
-Latest recorded deployment (2026-11-30): **`davbrake-32568cac1b4c`**, app-only on schema **45**,
+2026-12-27 — **`circle-1a50dce7d577`**, app-only on schema **45**,
+image `sha256:47e61102d63d922bb17d7b0cca50ff9b1226316bd3f8ce6208d12780c55e1e7f`.
+[BOOX preview fixes and verification](boox-decoding-and-recognition.md#2026-12-27--circle-and-duplicate-line-previews).
+Fresh required PostgreSQL and SeaweedFS race tests passed in 56 packages.
+All 45 migration checksums matched. Readiness and authenticated recognition
+status returned 200. Only the app container changed. The previous image is
+tagged `before-circle-1a50dce7d577` in the app repository. The verified source
+and configuration archive and rollback script are under
+`deploy/compose/private/circle-1a50dce7d577/` on the VM. Rollback was prepared
+and not exercised.
+
+Previous deployment (2026-11-30): **`davbrake-32568cac1b4c`**, app-only on schema **45**,
 image `sha256:edddb223c8bb6f7ef44ee757ac4929cf219de8ace95af3a8b71bbbb14871eca0`, on top of
 **`davrecord-b5f30df035a9`** (migration **0045**, image
 `sha256:c4a3d94d30e8ee0cdfaf6cbce0b10acfc33510936d3e44a6895f12572e0f31ef`, database dumped

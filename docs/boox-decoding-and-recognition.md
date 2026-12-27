@@ -180,3 +180,12 @@ rasterization. It did not exercise OCR or change any native data.
   repeats the preceding two-point block byte for byte and all blocks are
   contiguous from the header to the index. See
   `TestAnonymousPointIndexRequiresExactDuplicate`.
+
+Production follow-up on 2026-12-27 — [deployment](current-state.md#deployed-checkpoint).
+Two individual retries via `POST /jobs/control` reached Ready with fresh
+provider input dimensions. The authenticated jobs page and live search view
+confirmed both results. One page had 283 characters across 17 lines, with
+transcription accuracy unverified. A drawing produced 8,217 searchable
+characters across 130 lines, with one line repeated 120 times. The red-ink
+task pass recorded no item. The decoder fix removed both preview blocks.
+Repetitive OCR on drawings remains unresolved. Neither result was edited.
